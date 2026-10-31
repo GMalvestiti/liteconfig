@@ -31,7 +31,7 @@ public final class ConfigRegistry {
     @SuppressWarnings("unchecked")
     public static <T> RegisteredConfig<T> register(ConfigSettings<T> settings) {
         RegistrationKey key = RegistrationKey.of(settings);
-        initializeConfigClass(settings, key);
+        loadConfigClass(settings, key);
 
         RegistrationSlot slot;
         boolean creating;
@@ -59,7 +59,7 @@ public final class ConfigRegistry {
         return create(settings, key, slot);
     }
 
-    private static void initializeConfigClass(ConfigSettings<?> settings, RegistrationKey key) {
+    private static void loadConfigClass(ConfigSettings<?> settings, RegistrationKey key) {
         Class<?> type = settings.type();
         if (DeclaredConfig.of(type).type() == null) {
             throw settings.scope().exception(ConfigError.MISSING_CONFIG_MARKER, type.getName());
