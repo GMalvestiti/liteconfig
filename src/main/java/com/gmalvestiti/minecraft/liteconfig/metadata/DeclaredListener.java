@@ -1,5 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.metadata;
 
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -9,7 +10,7 @@ final class DeclaredListener {
     private DeclaredListener() {}
 
     static Resolution resolve(Field field, String name) {
-        Class<?> expectedType = boxed(field.getType());
+        Class<?> expectedType = MethodType.methodType(field.getType()).wrap().returnType();
 
         for (Class<?> owner = field.getDeclaringClass();
             owner != null && owner != Object.class;
@@ -44,24 +45,6 @@ final class DeclaredListener {
             && parameters[0] == expectedType
             && parameters[1] == expectedType
             && parameters[2] == Boolean.TYPE;
-    }
-
-    private static Class<?> boxed(Class<?> type) {
-        if (!type.isPrimitive()) {
-            return type;
-        }
-        return switch (type.getName()) {
-            case "boolean" -> Boolean.class;
-            case "byte" -> Byte.class;
-            case "short" -> Short.class;
-            case "char" -> Character.class;
-            case "int" -> Integer.class;
-            case "long" -> Long.class;
-            case "float" -> Float.class;
-            case "double" -> Double.class;
-            default -> throw new IllegalArgumentException(
-                "Unsupported primitive listener type: " + type);
-        };
     }
 
     record Resolution(Method method, String problem) {}

@@ -175,7 +175,7 @@ class PlatformStrategyTest {
             CommonServerPlatform.started(server);
 
             assertSame(platform, CommonServerPlatform.current());
-            assertSame(server, platform.server);
+            assertSame(server, platform.identity());
             assertTrue(ServerConfigSync.isCurrentServer(server));
             assertFalse(ServerConfigSync.beginHandshake(true).isEmpty());
             CommonServerPlatform.stopped(server);
@@ -281,7 +281,7 @@ class PlatformStrategyTest {
         }).when(server).execute(any(Runnable.class));
         CommonServerPlatform first = serverPlatform(server);
         CommonServerPlatform.bind(first);
-        assertSame(server, first.server);
+        assertSame(server, first.identity());
         assertTrue(ServerConfigSync.isCurrentServer(server));
         AtomicInteger calls = new AtomicInteger();
         first.execute(calls::incrementAndGet);

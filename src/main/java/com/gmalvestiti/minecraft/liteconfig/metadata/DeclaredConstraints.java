@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -136,7 +137,7 @@ final class DeclaredConstraints {
         return type == String.class
             || type.isArray()
             || Collection.class.isAssignableFrom(type)
-            || java.util.Map.class.isAssignableFrom(type);
+            || Map.class.isAssignableFrom(type);
     }
 
     private static Optional<java.util.regex.Pattern> compile(Pattern pattern, List<String> problems) {

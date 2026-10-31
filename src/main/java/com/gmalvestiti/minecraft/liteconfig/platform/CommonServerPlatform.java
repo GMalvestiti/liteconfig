@@ -21,7 +21,7 @@ public abstract class CommonServerPlatform implements Executor {
 
     private static volatile CommonServerPlatform CURRENT;
 
-    public final MinecraftServer server;
+    private final MinecraftServer server;
     private volatile boolean ready;
     private volatile UUID serverId;
 
