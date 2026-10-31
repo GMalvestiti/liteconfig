@@ -52,7 +52,8 @@ public final class ConfigEventNotifier<T> {
         synchronized (monitor) {
             closed = true;
             for (List<Subscription<T>> listeners : List.of(updateEvents, loadEvents, saveEvents)) {
-                listeners.forEach(this::remove);
+                listeners.forEach(Subscription::detach);
+                listeners.clear();
             }
         }
     }
@@ -67,13 +68,6 @@ public final class ConfigEventNotifier<T> {
         listeners.add(subscription);
 
         return subscription;
-    }
-
-    private void remove(Subscription<T> subscription) {
-        subscription.listener = null;
-        subscription.listeners.remove(subscription);
-        subscription.listeners = null;
-        subscription.notifier = null;
     }
 
     private void dispatch(List<Subscription<T>> listeners, T state) {
@@ -106,13 +100,20 @@ public final class ConfigEventNotifier<T> {
             this.listener = listener;
         }
 
+        private void detach() {
+            listener = null;
+            listeners = null;
+            notifier = null;
+        }
+
         @Override
         public void close() {
             ConfigEventNotifier<T> current = notifier;
             if (current != null) {
                 synchronized (current.monitor) {
                     if (notifier != null) {
-                        current.remove(this);
+                        listeners.remove(this);
+                        detach();
                     }
                 }
             }
