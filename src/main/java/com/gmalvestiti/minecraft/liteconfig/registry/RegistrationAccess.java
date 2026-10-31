@@ -426,7 +426,7 @@ final class RegistrationAccess<T> implements ConfigHolder<T> {
     }
 
     private void logCompleted(ConfigOperation operation) {
-        configScope.logInfo("Config %s operation completed successfully".formatted(operation.displayName()));
+        configScope.logDebug("Config %s operation completed successfully", operation.displayName());
     }
 
     private RegisteredConfig<T> openRegistration() {

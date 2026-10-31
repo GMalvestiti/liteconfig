@@ -121,6 +121,18 @@ public record ConfigScope(String modId, Logger logger) {
     }
 
     /**
+     * Logs a routine message at debug level; the template is only formatted when debug is enabled.
+     *
+     * @param template {@link String#format} template; must not be {@code null}
+     * @param argument value for the template's placeholder
+     */
+    public void logDebug(String template, Object argument) {
+        if (logger.isDebugEnabled()) {
+            logger.debug("[{}] {}", modId, template.formatted(argument));
+        }
+    }
+
+    /**
      * Logs a warning for a failure that did not abort the active operation.
      *
      * @param message message to record; must not be {@code null}

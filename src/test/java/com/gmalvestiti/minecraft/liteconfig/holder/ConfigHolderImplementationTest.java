@@ -97,8 +97,8 @@ class ConfigHolderImplementationTest {
         holder.load();
         holder.save();
 
-        verify(scope).logInfo("Config load operation completed successfully");
-        verify(scope).logInfo("Config save operation completed successfully");
+        verify(scope).logDebug("Config %s operation completed successfully", "load");
+        verify(scope).logDebug("Config %s operation completed successfully", "save");
     }
 
     @Test
@@ -111,7 +111,7 @@ class ConfigHolderImplementationTest {
 
         holder.save();
 
-        verify(scope, never()).logInfo("Config save operation completed successfully");
+        verify(scope, never()).logDebug("Config %s operation completed successfully", "save");
         verify(scope, times(2)).logError(contains("keeping in-memory state"), any(LiteConfigException.class));
     }
 
@@ -143,7 +143,7 @@ class ConfigHolderImplementationTest {
 
             assertEquals(1, holder.data().value);
             assertTrue(events.isEmpty());
-            verify(scope, never()).logInfo("Config load operation completed successfully");
+            verify(scope, never()).logDebug("Config %s operation completed successfully", "load");
         }
     }
 
