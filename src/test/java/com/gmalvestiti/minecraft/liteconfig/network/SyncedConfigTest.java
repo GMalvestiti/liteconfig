@@ -642,7 +642,7 @@ class SyncedConfigTest {
         Path clientDir = tempDir.resolve("client");
 
         ConfigHolder<PartiallySyncedConfig> client = TestFixtures.holder(PartiallySyncedConfig.class, clientDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         client.updateAndSave(config -> config.private_ = "chosen by the player");

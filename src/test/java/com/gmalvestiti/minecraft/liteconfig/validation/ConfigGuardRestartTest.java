@@ -1,7 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.validation;
 
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.UpdateResult;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
@@ -69,7 +68,7 @@ class ConfigGuardRestartTest {
     void testStagesRestartOnlyChangesUnderAStrictPolicy(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.StrictEntryConfig> holder =
             TestFixtures.holder(TestFixtures.StrictEntryConfig.class, tempDir)
-                .identifier("mod")
+                .label("mod")
                 .create();
 
         assertTrue(holder.update(config -> config.worldPreset = "flat").accepted());
@@ -94,7 +93,7 @@ class ConfigGuardRestartTest {
 
     private static ConfigHolder<TestFixtures.EntryConfig> holder(Path tempDir) {
         return TestFixtures.holder(TestFixtures.EntryConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 

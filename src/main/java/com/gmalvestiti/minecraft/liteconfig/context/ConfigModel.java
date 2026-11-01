@@ -76,7 +76,7 @@ public record ConfigModel<T>(
     }
 
     public String syncId() {
-        return scope.modId() + ":" + typeName();
+        return scope.label() + ":" + typeName();
     }
 
 }

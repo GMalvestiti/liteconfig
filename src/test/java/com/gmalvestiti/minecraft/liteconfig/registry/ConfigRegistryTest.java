@@ -3,7 +3,6 @@ package com.gmalvestiti.minecraft.liteconfig.registry;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
@@ -99,7 +98,7 @@ class ConfigRegistryTest {
         Thread firstThread = new Thread(() -> {
             try {
                 first.set(TestFixtures.holder(ConcurrentRegistrationConfig.class, tempDir)
-                    .identifier("mod").create());
+                    .label("mod").create());
             } catch (Throwable caught) {
                 failure.compareAndSet(null, caught);
             }
@@ -108,7 +107,7 @@ class ConfigRegistryTest {
             secondStarted.countDown();
             try {
                 second.set(TestFixtures.holder(ConcurrentRegistrationConfig.class, tempDir)
-                    .identifier("mod").create());
+                    .label("mod").create());
             } catch (Throwable caught) {
                 failure.compareAndSet(null, caught);
             }
@@ -195,7 +194,7 @@ class ConfigRegistryTest {
     void testReleaseFailureStillDropsHolderAndFileOwnership(@TempDir Path tempDir) throws Exception {
         RuntimeException raised = new IllegalStateException("manifest refresh failed");
         ConfigHolder<TestFixtures.SyncedConfig> holder = TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-            .identifier("mod").create();
+            .label("mod").create();
         TestFixtures.SyncedConfig published = holder.data();
         TestSyncPlatform.setManifestScheduler(() -> { throw raised; });
 
@@ -207,7 +206,7 @@ class ConfigRegistryTest {
 
         TestSyncPlatform.setManifestScheduler(() -> {});
         try (ConfigHolder<ReplacementConfig> replacement = TestFixtures.holder(ReplacementConfig.class, tempDir)
-            .identifier("mod").create()) {
+            .label("mod").create()) {
             assertEquals(1, replacement.data().value);
         }
     }
@@ -217,7 +216,7 @@ class ConfigRegistryTest {
         Thread gameThread = Thread.currentThread();
         AtomicInteger releases = new AtomicInteger();
         ConfigHolder<TestFixtures.SyncedConfig> holder = TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-            .identifier("mod").create();
+            .label("mod").create();
         TestSyncPlatform.setManifestScheduler(() -> {
             assertSame(gameThread, Thread.currentThread());
             releases.incrementAndGet();
@@ -282,12 +281,12 @@ class ConfigRegistryTest {
 
     private static ConfigHolder<TestFixtures.SimpleConfig> holder(Path baseDirectory) {
         return TestFixtures.holder(TestFixtures.SimpleConfig.class, baseDirectory)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 
-    private static <T> RegisteredConfig<T> register(Class<T> type, String identifier, Path baseDirectory) {
-        return ConfigRegistry.register(type, new ConfigScope(identifier), baseDirectory);
+    private static <T> RegisteredConfig<T> register(Class<T> type, String label, Path baseDirectory) {
+        return ConfigRegistry.register(type, new ConfigScope(label), baseDirectory);
     }
 
     @Config(name = "initializing", readFailurePolicy = FailurePolicy.STRICT)

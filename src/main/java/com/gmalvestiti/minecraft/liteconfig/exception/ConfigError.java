@@ -122,7 +122,7 @@ public enum ConfigError {
     /**
      * Returns the raw format template for this code.
      *
-     * <p>The template is unformatted and carries no {@code [modId]} prefix;
+     * <p>The template is unformatted and carries no {@code [label]} prefix;
      * both are applied internally when the library builds a failure.
      *
      * @return the {@link String#format(String, Object...)} template; never {@code null}

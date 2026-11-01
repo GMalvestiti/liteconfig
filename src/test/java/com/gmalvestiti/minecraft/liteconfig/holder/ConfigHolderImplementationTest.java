@@ -1,7 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.holder;
 
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigSubscription;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
@@ -61,9 +60,9 @@ class ConfigHolderImplementationTest {
     @Test
     void testHoldersShareOneMonitorForAtomicOperations(@TempDir Path tempDir) throws Exception {
         try (ConfigHolder<TestFixtures.SimpleConfig> first =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create();
+                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod").create();
              ConfigHolder<TestFixtures.SimpleConfig> second =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create()) {
+                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod").create()) {
             assertSame(first, second);
             var state = (com.gmalvestiti.minecraft.liteconfig.engine.state.ConfigState<?>)
                 field(first, "state");
@@ -188,7 +187,7 @@ class ConfigHolderImplementationTest {
     void testPublishesTheSchemaOfTheConfigItHolds(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ConstrainedConfig> holder =
             TestFixtures.holder(TestFixtures.ConstrainedConfig.class, tempDir)
-                .identifier("mod")
+                .label("mod")
                 .create();
 
         ConfigMetadata metadata = holder.metadata();
@@ -235,9 +234,9 @@ class ConfigHolderImplementationTest {
     void testClosingRemovesAllSubscriptionsAndInvalidatesEveryHolder(@TempDir Path tempDir)
         throws Exception {
         try (ConfigHolder<TestFixtures.SimpleConfig> first =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create();
+                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod").create();
              ConfigHolder<TestFixtures.SimpleConfig> second =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create()) {
+                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod").create()) {
             List<String> events = new ArrayList<>();
             List<ConfigSubscription> removed = List.of(
                 first.onUpdate(state -> events.add("closed-update")),
@@ -438,7 +437,7 @@ class ConfigHolderImplementationTest {
     @Test
     void testDeferredCleanupDoesNotReplaceAnOperationError(@TempDir Path tempDir) throws Exception {
         ConfigHolder<StrictOwnershipConfig> holder =
-            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).identifier("mod").create();
+            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).label("mod").create();
         Object state = field(holder, "state");
         Error primary = new AssertionError("Mutation failed");
         IllegalStateException cleanup = new IllegalStateException("Cleanup failed");
@@ -461,7 +460,7 @@ class ConfigHolderImplementationTest {
     void testDeferredCleanupDoesNotReplaceATranslatedOperationFailure(@TempDir Path tempDir)
         throws Exception {
         ConfigHolder<StrictOwnershipConfig> holder =
-            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).identifier("mod").create();
+            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).label("mod").create();
         Object state = field(holder, "state");
         IllegalArgumentException primary = new IllegalArgumentException("Mutation failed");
         IllegalStateException cleanup = new IllegalStateException("Cleanup failed");
@@ -484,7 +483,7 @@ class ConfigHolderImplementationTest {
     void testSuccessfulOperationStillReportsDeferredCleanupFailure(@TempDir Path tempDir)
         throws Exception {
         ConfigHolder<StrictOwnershipConfig> holder =
-            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).identifier("mod").create();
+            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).label("mod").create();
         Object state = field(holder, "state");
         IllegalStateException cleanup = new IllegalStateException("Cleanup failed");
         TestSyncPlatform.setManifestScheduler(() -> {
@@ -503,7 +502,7 @@ class ConfigHolderImplementationTest {
     @Test
     void testDeferredCleanupCannotSuppressAnErrorOntoItself(@TempDir Path tempDir) {
         ConfigHolder<StrictOwnershipConfig> holder =
-            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).identifier("mod").create();
+            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).label("mod").create();
         Error primary = new AssertionError("Shared failure");
         TestSyncPlatform.setManifestScheduler(() -> {
             throw primary;

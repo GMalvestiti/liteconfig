@@ -2,60 +2,32 @@ package com.gmalvestiti.minecraft.liteconfig.registry;
 
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.TestSyncPlatform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.AfterEach;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Files;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.ArrayList;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.atomic.AtomicBoolean;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.atomic.AtomicReference;
 
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -66,7 +38,7 @@ class WorldConfigRegistryTest {
         Path first = directory.resolve("first");
         Path second = directory.resolve("second");
         try (ConfigHolder<RestartWorld> holder = TestFixtures.holder(RestartWorld.class, directory.resolve("config"))
-            .identifier("mod").create()) {
+            .label("mod").create()) {
             ConfigRegistry.activateWorld(first);
             assertTrue(holder.updateAndSave(value -> {
                 value.restart = 8;
@@ -170,7 +142,7 @@ class WorldConfigRegistryTest {
         WorldConfig.operationMonitor.set(registration.state().operationLock());
 
         try (ConfigHolder<WorldConfig> holder = TestFixtures.holder(WorldConfig.class, installation)
-            .identifier("mod").onLoad(config -> {
+            .label("mod").onLoad(config -> {
                 loads.add(config.value);
                 holderEventHeldMonitor.compareAndSet(false,
                     Thread.holdsLock(registration.state().operationLock()));
@@ -225,7 +197,7 @@ class WorldConfigRegistryTest {
         assertSame(first, second);
         assertSame(first.access(), second.access());
         assertSame(first.access(), TestFixtures.holder(WorldConfig.class, directory.resolve("third-installation"))
-            .identifier("mod").create());
+            .label("mod").create());
         assertTrue(first.isActive());
         assertEquals(ConfigType.WORLD, first.pathResolver().type());
         assertEquals(directory.resolve("first-installation"), first.pathResolver().baseDirectory());
@@ -341,9 +313,9 @@ class WorldConfigRegistryTest {
         RegisteredConfig<WorldConfig> registration =
             register(WorldConfig.class, installation);
         ConfigHolder<WorldConfig> first =
-            TestFixtures.holder(WorldConfig.class, installation).identifier("mod").create();
+            TestFixtures.holder(WorldConfig.class, installation).label("mod").create();
         ConfigHolder<WorldConfig> second =
-            TestFixtures.holder(WorldConfig.class, installation).identifier("mod").create();
+            TestFixtures.holder(WorldConfig.class, installation).label("mod").create();
         List<Integer> loads = new ArrayList<>();
         first.onLoad(loaded -> {
             loads.add(loaded.value);

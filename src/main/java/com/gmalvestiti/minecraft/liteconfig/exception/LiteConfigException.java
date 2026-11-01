@@ -27,7 +27,7 @@ import java.util.Objects;
  * <p>It carries what a caller reads: the code, the message body, the violations behind a
  * rejection, and the cause. Instances come from
  * {@link #of(ConfigError, String, String, List, Throwable)}, which stores the raw body and applies
- * the {@code [modId]} prefix every scoped message carries.
+ * the {@code [label]} prefix every scoped message carries.
  *
  * <p>Not every failure reaches the caller — the config's policy may degrade or absorb non-defect
  * failures. Defect codes always propagate; see {@link ConfigError#defect()}.
@@ -49,27 +49,27 @@ public final class LiteConfigException extends RuntimeException {
      * same format.
      *
      * @param error the error code; must not be {@code null}
-     * @param modId the reporting mod id; must not be {@code null}
+     * @param label the diagnostic label; must not be {@code null}
      * @param message the unprefixed message; must not be {@code null}
      * @param violations the violations behind the failure, or {@link List#of()}; must not be
      *     {@code null}
      * @param cause the originating exception; may be {@code null}
-     * @return a new failure whose message is prefixed with {@code modId}; never {@code null}
-     * @throws NullPointerException if {@code error}, {@code modId}, {@code message}, or
+     * @return a new failure whose message is prefixed with {@code label}; never {@code null}
+     * @throws NullPointerException if {@code error}, {@code label}, {@code message}, or
      *     {@code violations} is {@code null}
      */
     public static LiteConfigException of(
-        ConfigError error, String modId, String message, List<Violation> violations, Throwable cause) {
-        Objects.requireNonNull(modId, "modId");
+        ConfigError error, String label, String message, List<Violation> violations, Throwable cause) {
+        Objects.requireNonNull(label, "label");
         Objects.requireNonNull(message, "message");
         return new LiteConfigException(
-            error, "[%s] %s".formatted(modId, message), message, violations, cause);
+            error, "[%s] %s".formatted(label, message), message, violations, cause);
     }
 
     /**
      * Creates a failure whose thrown message and raw body differ.
      *
-     * <p>Used when the message shown to the caller already carries the {@code [modId]} prefix
+     * <p>Used when the message shown to the caller already carries the {@code [label]} prefix
      * while {@link #rawMessage()} must stay unprefixed.
      *
      * @param error the error code; must not be {@code null}

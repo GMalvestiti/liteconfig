@@ -21,12 +21,12 @@ import java.util.function.Consumer;
  * every holder. Where the file lives is declared on {@link Config}, not on the builder.
  *
  * <pre>{@code
- * // Defaults: FALLBACK policies, identifier "liteconfig".
+ * // Defaults: FALLBACK policies, label "liteconfig".
  * ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class).create();
  *
  * // Named for logs, reacting to changes.
  * ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class)
- *     .identifier("mymod")
+ *     .label("mymod")
  *     .onUpdate(state -> LOGGER.info("HUD scale: {}", state.hudScale))
  *     .create();
  * }</pre>
@@ -49,26 +49,27 @@ public final class ConfigBuilder<T> {
 
     private final Class<T> type;
     private final List<Consumer<ConfigHolder<T>>> eventRegistrations = new ArrayList<>();
-    private String identifier = LiteConfigCommon.MOD_ID;
+    private String label = LiteConfigCommon.MOD_ID;
 
     ConfigBuilder(Class<T> type) {
         if (type == null) {
-            throw ConfigScope.unknown().exception(ConfigError.BUILD_REQUIRED_ARGUMENT, "type");
+            throw new ConfigScope(LiteConfigCommon.MOD_ID)
+                .exception(ConfigError.BUILD_REQUIRED_ARGUMENT, "type");
         }
         this.type = type;
     }
 
     /**
-     * Sets the name used in log and failure messages, normally the mod id.
+     * Sets the label used in log and failure messages.
      *
      * <p>Optional, defaults to {@code "liteconfig"}. It only labels messages as
-     * {@code [identifier]}; it does not affect where the config file is stored.
+     * {@code [label]}; it does not affect where the config file is stored.
      *
-     * @param identifier the label; must not be {@code null} or blank when {@link #create()} is called
+     * @param label the label; must not be {@code null} or blank when {@link #create()} is called
      * @return this builder
      */
-    public ConfigBuilder<T> identifier(String identifier) {
-        this.identifier = identifier;
+    public ConfigBuilder<T> label(String label) {
+        this.label = label;
         return this;
     }
 
@@ -78,7 +79,7 @@ public final class ConfigBuilder<T> {
      *
      * <pre>{@code
      * LiteConfig.holder(MyModConfig.class)
-     *     .identifier("mymod")
+     *     .label("mymod")
      *     .onUpdate(config -> LOGGER.info("HUD scale: {}", config.hudScale))
      *     .onUpdate(config -> LOGGER.info("config updated"))
      *     .create();
@@ -157,16 +158,17 @@ public final class ConfigBuilder<T> {
      * registered on each call, even when the holder already exists.
      *
      * @return a ready-to-use holder for {@code T}; never {@code null}
-     * @throws LiteConfigException if the identifier is missing, the model violates LiteConfig rules,
+     * @throws LiteConfigException if the label is missing, the model violates LiteConfig rules,
      *         two config types resolve to one file, defaults fail validation, or a strict read or
      *         write policy refuses the build-time load or write
      */
     public ConfigHolder<T> create() {
-        if (identifier == null || identifier.isBlank()) {
-            throw ConfigScope.unknown().exception(ConfigError.BUILD_REQUIRED_ARGUMENT, "identifier");
+        if (label == null || label.isBlank()) {
+            throw new ConfigScope(LiteConfigCommon.MOD_ID)
+                .exception(ConfigError.BUILD_REQUIRED_ARGUMENT, "label");
         }
 
-        ConfigScope scope = new ConfigScope(identifier);
+        ConfigScope scope = new ConfigScope(label);
         RegisteredConfig<T> registration = ConfigRegistry.register(
             type, scope, ConfigPathResolver.baseDirectory(type, scope));
         ConfigHolder<T> holder = registration.access();
@@ -179,5 +181,4 @@ public final class ConfigBuilder<T> {
             throw failure;
         }
     }
-
 }

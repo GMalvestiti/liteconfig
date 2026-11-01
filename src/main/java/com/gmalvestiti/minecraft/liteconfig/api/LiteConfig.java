@@ -12,7 +12,7 @@ import java.util.function.Consumer;
  * The entry point to LiteConfig.
  *
  * <p>This class holds the process-wide codec registry, but no live config state. Call
- * {@link #holder(Class)}, set the mod id, and keep the returned {@link ConfigHolder} for the
+ * {@link #holder(Class)}, set the diagnostic label, and keep the returned {@link ConfigHolder} for the
  * lifetime of your mod. File access begins only when the builder creates a holder.
  *
  * <pre>{@code
@@ -22,13 +22,13 @@ import java.util.function.Consumer;
  * }
  *
  * ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class)
- *     .identifier("mymod")
+ *     .label("mymod")
  *     .create();                               // creates the file and loads it
  *
  * boolean hints = config.data().showHints;
  * }</pre>
  *
- * <p>{@link ConfigBuilder#identifier(String)} is optional and only labels messages. Mutable access
+ * <p>{@link ConfigBuilder#label(String)} is optional and only labels messages. Mutable access
  * is a builder default; file format, failure policies, and state cloning are
  * declared by {@link Config}. See {@link ConfigBuilder} for holder options and {@link Config}
  * for how the file path is resolved.
@@ -52,7 +52,7 @@ public final class LiteConfig {
      *
      * <pre>{@code
      * ConfigHolder<ModConfigs> configs = LiteConfig.holder(ModConfigs.class)
-     *     .identifier("mymod")
+     *     .label("mymod")
      *     .create();
      * }</pre>
      *
@@ -72,7 +72,7 @@ public final class LiteConfig {
      * ConfigHolder<ModConfigs> configs = LiteConfig.holder(ModConfigs.class, codecs -> codecs
      *     .registerCodec(IntRange.class, IntRange.CODEC)
      *     .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
-     *     .identifier("mymod")
+     *     .label("mymod")
      *     .create();
      * }</pre>
      *

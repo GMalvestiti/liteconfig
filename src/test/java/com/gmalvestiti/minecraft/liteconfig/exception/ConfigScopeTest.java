@@ -19,13 +19,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ConfigScopeTest {
 
     @Test
-    void testRejectsMissingModId() {
+    void testRejectsMissingLabel() {
         assertThrows(NullPointerException.class, () -> new ConfigScope(null));
     }
 
     @Test
-    void testPrefixesFailuresWithTheModId() {
-        LiteConfigException failure = new ConfigScope("mymod").exception(ConfigError.BUILD_REQUIRED_ARGUMENT, "modId");
+    void testPrefixesFailuresWithTheLabel() {
+        LiteConfigException failure = new ConfigScope("mymod").exception(ConfigError.BUILD_REQUIRED_ARGUMENT, "label");
 
         assertEquals(ConfigError.BUILD_REQUIRED_ARGUMENT, failure.error());
         assertTrue(failure.getMessage().startsWith("[mymod]"), failure.getMessage());
@@ -63,7 +63,7 @@ class ConfigScopeTest {
     }
 
     @Test
-    void testComparesByModId() {
+    void testComparesByLabel() {
         assertEquals(new ConfigScope("mymod"), new ConfigScope("mymod"));
         assertEquals(new ConfigScope("mymod").hashCode(), new ConfigScope("mymod").hashCode());
         assertNotEquals(new ConfigScope("mymod"), new ConfigScope("other"));
@@ -77,11 +77,4 @@ class ConfigScopeTest {
         assertDoesNotThrow(() -> scope.logWarning("careful"));
         assertDoesNotThrow(() -> scope.logError("broken", new RuntimeException("boom")));
     }
-
-    @Test
-    void testFallsBackToAnUnknownIdBeforeTheModIdIsKnown() {
-        assertTrue(ConfigScope.unknown().exception(ConfigError.BUILD_REQUIRED_ARGUMENT, "modId")
-            .getMessage().startsWith("[unknown]"));
-    }
 }
-

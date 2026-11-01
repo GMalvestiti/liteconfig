@@ -32,7 +32,7 @@ class LiteConfigTest {
     @Test
     void testSupportsLifecycleOperations(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ConfigWithExtension> holder = TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         assertEquals(1, holder.data().value);
@@ -55,7 +55,7 @@ class LiteConfigTest {
     @Test
     void testLifecycleOperationsCompleteBeforeTheNextCall(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ConfigWithExtension> holder = TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         holder.update(cfg -> cfg.value = 3);
@@ -72,7 +72,7 @@ class LiteConfigTest {
     void testRejectsInvalidDefaultsDuringConstruction(@TempDir Path tempDir) {
         ConfigBuilder<TestFixtures.InvalidDefaultsConfig> builder =
             TestFixtures.holder(TestFixtures.InvalidDefaultsConfig.class, tempDir)
-                .identifier("mod");
+                .label("mod");
 
         LiteConfigException failure = assertThrows(LiteConfigException.class, builder::create);
         assertEquals(ConfigError.VALIDATION_FAILED, failure.error());
@@ -82,7 +82,7 @@ class LiteConfigTest {
     void testRejectsInvalidMutations(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.StrictUpdateConfigWithExtension> holder =
             TestFixtures.holder(TestFixtures.StrictUpdateConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         LiteConfigException failure = assertThrows(
@@ -133,7 +133,7 @@ class LiteConfigTest {
     @Test
     void testRestoresDefaultsWhenStoredValuesFailValidation(@TempDir Path tempDir) throws Exception {
         ConfigHolder<TestFixtures.ConfigWithExtension> holder = TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
         holder.save();
         Files.writeString(tempDir.resolve("with-extension.json5"), "{\"value\":-5}");
@@ -147,7 +147,7 @@ class LiteConfigTest {
     void testPropagatesStoredValidationFailuresUnderStrictReads(@TempDir Path tempDir) throws Exception {
         ConfigHolder<TestFixtures.StrictReadConfigWithExtension> holder =
             TestFixtures.holder(TestFixtures.StrictReadConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
         holder.save();
         Files.writeString(tempDir.resolve("strict-read-with-extension.json5"), "{\"value\":-5}");
@@ -159,7 +159,7 @@ class LiteConfigTest {
     @Test
     void testCancelsInvalidUpdatesUnderFallbackPolicy(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ConfigWithExtension> holder = TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         UpdateResult rejected = holder.updateAndSave(cfg -> cfg.value = -1);
@@ -172,7 +172,7 @@ class LiteConfigTest {
     @Test
     void testReturnsTheViolationsBehindEveryFallbackRejection(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ConfigWithExtension> holder = TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         assertTrue(holder.update(cfg -> cfg.value = 5).accepted());
@@ -195,7 +195,7 @@ class LiteConfigTest {
     void testCarriesTheViolationsOnStrictRejections(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.StrictUpdateConfigWithExtension> holder =
             TestFixtures.holder(TestFixtures.StrictUpdateConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         LiteConfigException failure = assertThrows(
@@ -212,7 +212,7 @@ class LiteConfigTest {
     void testNeverDegradesABuggyValidatorEvenUnderFallbackPolicy(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ThrowingValidatorConfig> holder =
             TestFixtures.holder(TestFixtures.ThrowingValidatorConfig.class, tempDir)
-                .identifier("mod")
+                .label("mod")
                 .create();
 
         LiteConfigException failure = assertThrows(LiteConfigException.class,
@@ -225,7 +225,7 @@ class LiteConfigTest {
     void testUsesTheConfigsCustomStateCloner(@TempDir Path tempDir) {
         CustomCloner.copies = 0;
         ConfigHolder<CustomClonerConfig> holder = TestFixtures.holder(CustomClonerConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         assertEquals(1, holder.data().value);
@@ -237,7 +237,7 @@ class LiteConfigTest {
         LiteConfigException failure = assertThrows(
             LiteConfigException.class,
             () -> TestFixtures.holder(UnannotatedConfig.class, tempDir)
-                .identifier("mod")
+                .label("mod")
                 .create()
         );
         assertEquals(ConfigError.MISSING_CONFIG_MARKER, failure.error());
@@ -247,7 +247,7 @@ class LiteConfigTest {
     void testInvokesFieldListenersOnlyForAcceptedChanges(@TempDir Path tempDir) {
         EntryListenerConfig.EVENTS.clear();
         ConfigHolder<EntryListenerConfig> holder = TestFixtures.holder(EntryListenerConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         holder.update(config -> config.value = 4);
@@ -262,7 +262,7 @@ class LiteConfigTest {
     void testInvokesFieldListenersForLoad(@TempDir Path tempDir) {
         EntryListenerConfig.EVENTS.clear();
         ConfigHolder<EntryListenerConfig> holder = TestFixtures.holder(EntryListenerConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         holder.updateAndSave(config -> config.value = 4);
@@ -284,7 +284,7 @@ class LiteConfigTest {
         LiteConfigException failure = assertThrows(
             LiteConfigException.class,
             () -> TestFixtures.holder(InvalidEntryListenerConfig.class, tempDir)
-                .identifier("mod")
+                .label("mod")
                 .create()
         );
 
@@ -293,7 +293,7 @@ class LiteConfigTest {
 
     private static ConfigHolder<TestFixtures.ConfigWithExtension> holder(Path tempDir) {
         return TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 

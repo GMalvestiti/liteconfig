@@ -76,7 +76,7 @@ class ConfigHolderThreadingTest {
         isolated.loadClass("com.gmalvestiti.minecraft.liteconfig.storage.ConfigPathResolver")
             .getMethod("useConfigDir", Path.class).invoke(null, directory);
         Object builder = api.getMethod("holder", Class.class).invoke(null, config);
-        builder.getClass().getMethod("identifier", String.class).invoke(builder, "early");
+        builder.getClass().getMethod("label", String.class).invoke(builder, "early");
         Object holder = builder.getClass().getMethod("create").invoke(builder);
         try {
             holderApi.getMethod("load").invoke(holder);
@@ -152,7 +152,7 @@ class ConfigHolderThreadingTest {
     void holderEventsAndEntryListenersRunOutsideTheMonitorAndOnTheCallingThread(@TempDir Path directory) {
         ListenerProbe.fieldListenerHeldMonitor.set(false);
         try (ConfigHolder<ListenerProbe> holder = TestFixtures.holder(ListenerProbe.class, directory)
-            .identifier("mod").create()) {
+            .label("mod").create()) {
             Object monitor = operationLock(holder);
             ListenerProbe.operationMonitor.set(monitor);
             AtomicBoolean holderEventHeldMonitor = new AtomicBoolean();
@@ -218,7 +218,7 @@ class ConfigHolderThreadingTest {
         throws Exception {
         try (ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder =
                  TestFixtures.holder(TestFixtures.ReadOnlyConfigWithExtension.class, directory)
-                     .identifier("mod").create()) {
+                     .label("mod").create()) {
             onWorker(() -> {
                 holder.load();
                 holder.save();
@@ -365,7 +365,7 @@ class ConfigHolderThreadingTest {
     }
 
     private static ConfigHolder<ProbeConfig> probe(Path directory) {
-        return TestFixtures.holder(ProbeConfig.class, directory).identifier("mod").create();
+        return TestFixtures.holder(ProbeConfig.class, directory).label("mod").create();
     }
 
     private static Object operationLock(ConfigHolder<?> holder) {

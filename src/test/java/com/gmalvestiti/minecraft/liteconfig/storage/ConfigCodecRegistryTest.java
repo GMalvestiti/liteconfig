@@ -1,96 +1,37 @@
 package com.gmalvestiti.minecraft.liteconfig.storage;
 
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigFormat;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.metadata.ConfigFieldPlan;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigCodecRegistry;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.Gson;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.GsonBuilder;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.JsonObject;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.JsonParseException;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.reflect.TypeToken;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.mojang.serialization.Codec;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.mojang.serialization.DataResult;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import io.netty.buffer.ByteBuf;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import io.netty.buffer.Unpooled;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.codec.ByteBufCodecs;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.codec.StreamCodec;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.lang.reflect.Type;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Files;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
 
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -117,7 +58,7 @@ class ConfigCodecRegistryTest {
     void testRoundTripsClassAndGenericCodecsThroughAFile(@TempDir Path tempDir) throws Exception {
         registerCodecs();
         ConfigHolder<CodecConfig> holder = TestFixtures.holder(CodecConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         holder.updateAndSave(config -> {
@@ -150,7 +91,7 @@ class ConfigCodecRegistryTest {
                 codecs -> codecs
                     .registerCodec(HolderValue.class, codec)
                     .registerStreamCodec(HolderValue.class, streamCodec))
-            .identifier("mod")
+            .label("mod")
             .create();
 
         holder.updateAndSave(config -> config.value = new HolderValue(4));
@@ -186,7 +127,7 @@ class ConfigCodecRegistryTest {
     void testRoundTripsClassAndGenericCodecsThroughToml(@TempDir Path tempDir) throws Exception {
         registerCodecs();
         ConfigHolder<TomlCodecConfig> holder = TestFixtures.holder(TomlCodecConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         holder.updateAndSave(config -> {
@@ -363,7 +304,7 @@ class ConfigCodecRegistryTest {
             .registerCodec(NetworkRange.class, NETWORK_RANGE_CODEC)
             .registerStreamCodec(NetworkRange.class, NETWORK_RANGE_STREAM_CODEC);
         ConfigHolder<NetworkCodecConfig> holder = TestFixtures.holder(NetworkCodecConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         holder.updateAndSave(config -> config.range = new NetworkRange(4, 12));

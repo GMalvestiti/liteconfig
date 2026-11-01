@@ -1,6 +1,5 @@
 package com.gmalvestiti.minecraft.liteconfig.holder;
 
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
@@ -104,7 +103,7 @@ class SimpleConfigHolderTest {
 
         ConfigHolder<TestFixtures.VersionedConfig> holder =
             TestFixtures.holder(TestFixtures.VersionedConfig.class, tempDir)
-                .identifier("mod")
+                .label("mod")
                 .create();
 
         assertEquals(2, holder.data().hud.scale);
@@ -135,19 +134,19 @@ class SimpleConfigHolderTest {
 
     private static ConfigHolder<TestFixtures.ConfigWithExtension> holder(Path tempDir) {
         return TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 
     private static ConfigHolder<TestFixtures.StrictReadConfigWithExtension> strictReadHolder(Path tempDir) {
         return TestFixtures.holder(TestFixtures.StrictReadConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 
     private static ConfigHolder<TestFixtures.StrictUpdateConfigWithExtension> strictUpdateHolder(Path tempDir) {
         return TestFixtures.holder(TestFixtures.StrictUpdateConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 }

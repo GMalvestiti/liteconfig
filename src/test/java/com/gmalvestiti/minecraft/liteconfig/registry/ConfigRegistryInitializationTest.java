@@ -1,7 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
@@ -146,7 +145,7 @@ class ConfigRegistryInitializationTest {
     }
 
     private static <T> ConfigHolder<T> holder(Class<T> type) {
-        return TestFixtures.holder(type, directory).identifier("init-test").create();
+        return TestFixtures.holder(type, directory).label("init-test").create();
     }
 
     private static Thread thread(String name, AtomicReference<Throwable> failure, Runnable work) {

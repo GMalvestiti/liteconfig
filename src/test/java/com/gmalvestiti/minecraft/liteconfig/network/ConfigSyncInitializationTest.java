@@ -2,7 +2,6 @@ package com.gmalvestiti.minecraft.liteconfig.network;
 
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigRegistry;
@@ -65,9 +64,9 @@ class ConfigSyncInitializationTest {
     @Test
     void initializingExistingClientAndInactiveWorldHoldersDoesNotAdvertiseThem(@TempDir Path tempDir) {
         ConfigHolder<ClientConfig> client = TestFixtures.holder(ClientConfig.class, tempDir)
-            .identifier("mod").create();
+            .label("mod").create();
         ConfigHolder<WorldConfig> world = TestFixtures.holder(WorldConfig.class, tempDir)
-            .identifier("mod").create();
+            .label("mod").create();
 
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
         assertTrue(world.path().isEmpty());
@@ -84,7 +83,7 @@ class ConfigSyncInitializationTest {
 
     private static ConfigHolder<TestFixtures.SyncedConfig> holder(Path baseDir) {
         return TestFixtures.holder(TestFixtures.SyncedConfig.class, baseDir)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 

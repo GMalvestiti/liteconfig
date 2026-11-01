@@ -1,6 +1,5 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
@@ -61,7 +60,7 @@ class RegisteredConfigTest {
             create(TestFixtures.ConfigWithExtension.class, tempDir);
 
         assertSame(TestFixtures.ConfigWithExtension.class, registration.model().type());
-        assertEquals("mod", registration.model().scope().modId());
+        assertEquals("mod", registration.model().scope().label());
         assertNotNull(registration.engine());
         assertNotNull(registration.guard());
         assertNotNull(registration.holderEvents());
@@ -104,7 +103,7 @@ class RegisteredConfigTest {
     void testBuildingThroughThePublicApiProducesAWorkingHolder(@TempDir Path tempDir) {
         assertNotNull(
             TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
-                .identifier("mod")
+                .label("mod")
                 .create());
     }
 

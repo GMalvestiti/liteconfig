@@ -99,7 +99,7 @@ class ReadOnlyConfigHolderTest {
         Files.writeString(tempDir.resolve("throwing-validator.json5"), "{\"value\":-1}");
 
         LiteConfigException failure = assertThrows(LiteConfigException.class, () -> TestFixtures.holder(TestFixtures.ReadOnlyThrowingValidatorConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create());
 
         assertEquals(ConfigError.VALIDATOR_FAILED, failure.error(),
@@ -143,7 +143,7 @@ class ReadOnlyConfigHolderTest {
     @Test
     void testSkipsMutatingOperationsUnderFallbackPolicies(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder = TestFixtures.holder(TestFixtures.ReadOnlyConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         holder.load();
@@ -171,13 +171,13 @@ class ReadOnlyConfigHolderTest {
 
     private static ConfigHolder<TestFixtures.StrictReadOnlyConfigWithExtension> strictHolder(Path tempDir) {
         return TestFixtures.holder(TestFixtures.StrictReadOnlyConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 
     private static ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder(Path tempDir) {
         return TestFixtures.holder(TestFixtures.ReadOnlyConfigWithExtension.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 }

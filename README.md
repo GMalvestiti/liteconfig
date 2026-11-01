@@ -111,7 +111,7 @@ Create one holder during mod initialization and keep it for the life of the mod:
 public final class MyMod implements ModInitializer {
 
     public static final ConfigHolder<MyModConfig> CONFIG = LiteConfig.holder(MyModConfig.class)
-        .identifier("mymod")
+        .label("mymod")
         .create();
 }
 ```
@@ -128,7 +128,7 @@ public final class MyModConfig {
     
     static {
         CONFIG = LiteConfig.holder(MyModConfig.class)
-            .identifier("mymod")
+            .label("mymod")
             .create();
     }
 }
@@ -352,7 +352,7 @@ public final class MyMod implements ModInitializer {
     public static ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class, codecs -> codecs
             .registerCodec(IntRange.class, IntRange.CODEC)
             .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
-        .identifier("mymod")
+        .label("mymod")
         .onUpdate(state -> System.out.println("HUD scale is now " + state.hudScale))
         .onSave(state -> System.out.println("Saved MyMod config"))
         .create();

@@ -2,7 +2,6 @@ package com.gmalvestiti.minecraft.liteconfig.validation;
 
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.AllowedValues;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
@@ -189,7 +188,7 @@ class ConfigNormalizationTest {
     }
 
     private static ConfigHolder<Choices> holder(Path directory) {
-        return TestFixtures.holder(Choices.class, directory).identifier("mod").create();
+        return TestFixtures.holder(Choices.class, directory).label("mod").create();
     }
 
     @Config(name = "normalization")

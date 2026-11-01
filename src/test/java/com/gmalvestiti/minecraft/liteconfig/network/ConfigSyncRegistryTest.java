@@ -78,17 +78,17 @@ class ConfigSyncRegistryTest {
     void testFailedSyncRegistrationRollsBackConfigAndPathClaim(@TempDir Path tempDir) {
         Path conflictingRoot = tempDir.resolve("other");
         TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         assertThrows(
             LiteConfigException.class,
             () -> TestFixtures.holder(TestFixtures.SyncedConfig.class, conflictingRoot)
-                .identifier("mod")
+                .label("mod")
                 .create());
 
         TestFixtures.holder(ReplacementConfig.class, conflictingRoot)
-            .identifier("mod")
+            .label("mod")
             .create();
     }
 
@@ -101,7 +101,7 @@ class ConfigSyncRegistryTest {
         assertThrows(
             IllegalStateException.class,
             () -> TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-                .identifier("mod")
+                .label("mod")
                 .create());
 
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
@@ -109,7 +109,7 @@ class ConfigSyncRegistryTest {
         TestSyncPlatform.setManifestScheduler(() -> {
         });
         TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
         assertTrue(handshake().hashes()
             .containsKey(syncId(TestFixtures.SyncedConfig.class)));
@@ -144,7 +144,7 @@ class ConfigSyncRegistryTest {
         assertFalse(Files.exists(configFile));
 
         TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         assertTrue(Files.exists(configFile));
@@ -155,7 +155,7 @@ class ConfigSyncRegistryTest {
     @Test
     void testClosingFinalHolderUnregistersSyncedConfig(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.SyncedConfig> holder = TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
         assertFalse(ServerConfigSync.beginHandshake(true).isEmpty());
 
@@ -171,7 +171,7 @@ class ConfigSyncRegistryTest {
             () -> manifests.add(handshake()));
 
         TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         assertEquals(1, manifests.size());
@@ -191,7 +191,7 @@ class ConfigSyncRegistryTest {
                 ConfigBytes.of(new byte[ConfigSyncProtocol.HASH_BYTES]))));
 
         TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
-            .identifier("mod")
+            .label("mod")
             .create();
 
         assertEquals(

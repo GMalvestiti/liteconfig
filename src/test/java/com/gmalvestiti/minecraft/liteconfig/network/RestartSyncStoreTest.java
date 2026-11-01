@@ -3,80 +3,42 @@ package com.gmalvestiti.minecraft.liteconfig.network;
 import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.common.hash.Hashing;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.AllowedValues;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.StateCloner;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigRegistry;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.shared.TranslationKey;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.TestSyncPlatform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.charset.StandardCharsets;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Files;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.attribute.FileTime;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.LinkedHashMap;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.Map;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -184,7 +146,7 @@ class RestartSyncStoreTest {
         assertTrue(Files.readString(normal).contains("\"restart\": 5"));
         ConfigRegistryIsolation.beforeGameStartup();
         try (ConfigHolder<StrictConfig> started = TestFixtures.holder(StrictConfig.class, directory)
-            .identifier("mod").create()) {
+            .label("mod").create()) {
             assertEquals(8, started.data().restart);
             assertEquals("local", started.data().immediate);
             assertTrue(started.pending().isEmpty());
@@ -204,7 +166,7 @@ class RestartSyncStoreTest {
         assertTrue(Files.readString(fallback).contains("restart: 5"));
         ConfigRegistryIsolation.beforeGameStartup();
         try (ConfigHolder<WorldConfig> started = TestFixtures.holder(WorldConfig.class, directory)
-            .identifier("mod").create()) {
+            .label("mod").create()) {
             assertEquals(5, started.data().restart);
             assertEquals("local", started.data().immediate);
             assertFalse(started.isActive());
@@ -293,7 +255,7 @@ class RestartSyncStoreTest {
         RegisteredConfig<RestartConfig> server = create(RestartConfig.class, directory.resolve("server"));
         Path clients = directory.resolve("client");
         try (ConfigHolder<RestartConfig> holder = TestFixtures.holder(RestartConfig.class, clients)
-            .identifier("mod").create()) {
+            .label("mod").create()) {
             ConfigBytes bytes = payload(server, 8, "remote");
             ClientSyncResult result = ClientConfigSync.receivePayload(
                 new ConfigSyncS2CPacket(0, true, true, Map.of(server.model().syncId(), bytes)));
@@ -629,7 +591,7 @@ class RestartSyncStoreTest {
         Files.createDirectories(authoritative.getParent());
         Files.writeString(authoritative, "{ restart: 11, immediate: 'local world' }");
         try (ConfigHolder<WorldConfig> holder = TestFixtures.holder(WorldConfig.class, clients)
-            .identifier("mod").create()) {
+            .label("mod").create()) {
             ClientSyncResult result = ClientConfigSync.receivePayload(new ConfigSyncS2CPacket(
                 0, true, true, Map.of(server.model().syncId(), SyncedConfig.of(server).cachedSnapshot().data())));
             assertFalse(result.restartRequired());

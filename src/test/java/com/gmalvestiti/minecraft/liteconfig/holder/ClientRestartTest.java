@@ -2,41 +2,23 @@ package com.gmalvestiti.minecraft.liteconfig.holder;
 
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Range;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Files;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
 
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.*;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.mockito.Mockito.mockStatic;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -144,7 +126,7 @@ class ClientRestartTest {
     }
 
     private static ConfigHolder<Preferences> holder(Path directory) {
-        return TestFixtures.holder(Preferences.class, directory).identifier("mod").create();
+        return TestFixtures.holder(Preferences.class, directory).label("mod").create();
     }
 
     @Test
@@ -153,7 +135,7 @@ class ClientRestartTest {
             platform.when(Platform::getConfigDir).thenReturn(directory.toAbsolutePath().normalize());
             platform.when(Platform::isClient).thenReturn(true);
             try (ConfigHolder<LinkedPreferences> holder = TestFixtures.holder(LinkedPreferences.class, directory)
-                .identifier("mod").create()) {
+                .label("mod").create()) {
                 assertFalse(holder.update(value -> {
                     value.capacity = 10;
                     value.usage = 8;
