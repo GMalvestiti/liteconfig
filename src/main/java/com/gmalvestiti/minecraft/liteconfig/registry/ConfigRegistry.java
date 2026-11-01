@@ -1,9 +1,9 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.metadata.DeclaredConfig;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
+import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncRegistry;
 import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
 
@@ -29,9 +29,14 @@ public final class ConfigRegistry {
     private ConfigRegistry() {}
 
     @SuppressWarnings("unchecked")
-    public static <T> RegisteredConfig<T> register(ConfigSettings<T> settings) {
-        RegistrationKey key = RegistrationKey.of(settings);
-        loadConfigClass(settings, key);
+    public static <T> RegisteredConfig<T> register(Class<T> type, ConfigScope scope, Path baseDirectory) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(scope, "scope");
+        Path normalizedBaseDirectory = Objects.requireNonNull(baseDirectory, "baseDirectory")
+            .toAbsolutePath()
+            .normalize();
+        RegistrationKey key = RegistrationKey.of(type, normalizedBaseDirectory);
+        loadConfigClass(type, scope, key);
 
         RegistrationSlot slot;
         boolean creating;
@@ -44,7 +49,7 @@ public final class ConfigRegistry {
                 slot = new RegistrationSlot(Thread.currentThread());
                 REGISTRATIONS.put(key, slot);
             } else if (slot.creatingThread() != null) {
-                rejectBlockingNestedCreation(settings);
+                rejectBlockingNestedCreation(type, scope);
             }
         }
 
@@ -52,41 +57,41 @@ public final class ConfigRegistry {
             RegisteredConfig<T> current = (RegisteredConfig<T>) slot.awaitCreation();
 
             current.ensureOpen();
-            rejectScopeMismatch(settings, current);
             return current;
         }
 
-        return create(settings, key, slot);
+        return create(type, scope, normalizedBaseDirectory, key, slot);
     }
 
-    private static void loadConfigClass(ConfigSettings<?> settings, RegistrationKey key) {
-        Class<?> type = settings.type();
+    private static void loadConfigClass(Class<?> type, ConfigScope scope, RegistrationKey key) {
         if (DeclaredConfig.of(type).type() == null) {
-            throw settings.scope().exception(ConfigError.MISSING_CONFIG_MARKER, type.getName());
+            throw scope.exception(ConfigError.MISSING_CONFIG_MARKER, type.getName());
         }
 
         synchronized (REGISTRY_LOCK) {
             RegistrationSlot existing = REGISTRATIONS.get(key);
             if (existing != null && existing.creatingThread() != null) {
-                rejectBlockingNestedCreation(settings);
+                rejectBlockingNestedCreation(type, scope);
             }
         }
 
         try {
             Class.forName(type.getName(), true, type.getClassLoader());
         } catch (ClassNotFoundException failure) {
-            throw settings.scope().exception(ConfigError.INITIALIZATION_FAILED, failure, type.getName());
+            throw scope.exception(ConfigError.INITIALIZATION_FAILED, failure, type.getName());
         }
     }
 
     private static <T> RegisteredConfig<T> create(
-        ConfigSettings<T> settings,
+        Class<T> type,
+        ConfigScope scope,
+        Path baseDirectory,
         RegistrationKey key,
         RegistrationSlot slot
     ) {
         RegisteredConfig<T> created = null;
         try {
-            created = RegisteredConfig.create(settings, OWNERSHIP,
+            created = RegisteredConfig.create(type, scope, baseDirectory, OWNERSHIP,
                 registration -> applyWorldContext(registration, false));
 
             ConfigSyncRegistry.register(created);
@@ -214,8 +219,7 @@ public final class ConfigRegistry {
 
     static void unregister(RegisteredConfig<?> registration) {
         RegistrationKey key = RegistrationKey.of(
-            registration.model().type(), registration.pathResolver().baseDirectory(),
-            registration.model().scope().modId());
+            registration.model().type(), registration.pathResolver().baseDirectory());
 
         synchronized (REGISTRY_LOCK) {
             RegistrationSlot slot = REGISTRATIONS.get(key);
@@ -235,35 +239,16 @@ public final class ConfigRegistry {
         ConfigSyncRegistry.unregister(registration);
     }
 
-    private static void rejectBlockingNestedCreation(ConfigSettings<?> settings) {
+    private static void rejectBlockingNestedCreation(Class<?> type, ConfigScope scope) {
         Thread caller = Thread.currentThread();
         for (RegistrationSlot registration : REGISTRATIONS.values()) {
             if (registration.creatingThread() == caller) {
-                throw settings.scope().exception(
-                    ConfigError.REENTRANT_CONFIG_REGISTRATION, settings.type().getName());
+                throw scope.exception(ConfigError.REENTRANT_CONFIG_REGISTRATION, type.getName());
             }
         }
     }
 
-    private static void rejectScopeMismatch(
-        ConfigSettings<?> settings,
-        RegisteredConfig<?> current
-    ) {
-        String requestedModId = settings.scope().modId();
-        String registeredModId = current.model().scope().modId();
-
-        if (!registeredModId.equals(requestedModId)) {
-            throw settings.scope().exception(
-                ConfigError.CONFLICTING_CONFIG_SCOPE,
-                settings.type().getName(),
-                settings.baseDirectory(),
-                registeredModId,
-                requestedModId
-            );
-        }
-    }
-
-    private record RegistrationKey(Class<?> type, Path baseDirectory, String namespace) {
+    private record RegistrationKey(Class<?> type, Path baseDirectory) {
 
         private RegistrationKey {
             if (baseDirectory != null) {
@@ -271,17 +256,9 @@ public final class ConfigRegistry {
             }
         }
 
-        private static RegistrationKey of(ConfigSettings<?> settings) {
-            return of(settings.type(), settings.baseDirectory(), settings.scope().modId());
-        }
-
-        private static RegistrationKey of(Class<?> type, Path baseDirectory, String modId) {
-            DeclaredConfig declaration = DeclaredConfig.of(type);
-
-            boolean world = declaration.type() == ConfigType.WORLD;
-            boolean scoped = declaration.modIdDirectory();
-
-            return new RegistrationKey(type, world ? null : baseDirectory, scoped ? modId : null);
+        private static RegistrationKey of(Class<?> type, Path baseDirectory) {
+            boolean world = DeclaredConfig.of(type).type() == ConfigType.WORLD;
+            return new RegistrationKey(type, world ? null : baseDirectory);
         }
     }
 }

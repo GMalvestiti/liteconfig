@@ -1,48 +1,88 @@
 package com.gmalvestiti.minecraft.liteconfig.platform;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.network.ClientConfigSync;
-import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncRegistry;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.shared.TranslationKey;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.network.ServerConfigSync;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.client.Minecraft;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.ChatFormatting;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.SharedConstants;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.chat.Component;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.client.multiplayer.ServerData;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.Connection;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.server.MinecraftServer;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.server.Bootstrap;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.server.level.ServerPlayer;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.server.players.PlayerList;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.world.level.storage.LevelResource;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.BeforeAll;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.mockito.ArgumentCaptor;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.io.InputStreamReader;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.net.InetSocketAddress;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.charset.StandardCharsets;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.ArrayDeque;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.*;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.mockito.ArgumentMatchers.any;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -108,8 +148,8 @@ class PlatformStrategyTest {
         ConfigRegistryIsolation.beforeGameStartup();
         MinecraftServer server = mock(MinecraftServer.class);
         when(server.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("world"));
-        try (var holder = LiteConfig.holder(LifecycleWorldConfig.class)
-            .modId("mod").baseDir(directory.resolve("config")).create()) {
+        try (var holder = TestFixtures.holder(LifecycleWorldConfig.class, directory.resolve("config"))
+            .identifier("mod").create()) {
             assertFalse(holder.isActive());
             CommonServerPlatform.starting(serverPlatform(server));
             assertTrue(holder.isActive());
@@ -127,8 +167,8 @@ class PlatformStrategyTest {
         when(previous.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("previous"));
         when(current.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("current"));
         CommonServerPlatform runtime = serverPlatform(current);
-        try (var holder = LiteConfig.holder(LifecycleWorldConfig.class)
-            .modId("mod").baseDir(directory.resolve("config")).create()) {
+        try (var holder = TestFixtures.holder(LifecycleWorldConfig.class, directory.resolve("config"))
+            .identifier("mod").create()) {
             CommonServerPlatform.starting(serverPlatform(previous));
             CommonServerPlatform.starting(runtime);
             CommonServerPlatform.started(current);
@@ -159,8 +199,8 @@ class PlatformStrategyTest {
         when(previous.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("previous"));
         when(server.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("current"));
         CommonServerPlatform platform = serverPlatform(server);
-        try (var holder = LiteConfig.holder(LifecycleWorldConfig.class)
-            .modId("mod").baseDir(directory.resolve("config")).create()) {
+        try (var holder = TestFixtures.holder(LifecycleWorldConfig.class, directory.resolve("config"))
+            .identifier("mod").create()) {
             CommonServerPlatform.starting(serverPlatform(previous));
             CommonServerPlatform.starting(platform);
             CommonServerPlatform.started(previous);
@@ -190,8 +230,8 @@ class PlatformStrategyTest {
         ConfigRegistryIsolation.beforeGameStartup();
         MinecraftServer server = mock(MinecraftServer.class);
         when(server.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("world"));
-        try (var holder = LiteConfig.holder(BrokenLifecycleWorldConfig.class)
-            .modId("mod").baseDir(directory.resolve("config")).create()) {
+        try (var holder = TestFixtures.holder(BrokenLifecycleWorldConfig.class, directory.resolve("config"))
+            .identifier("mod").create()) {
             assertThrows(LiteConfigException.class,
                 () -> CommonServerPlatform.starting(serverPlatform(server)));
             assertNull(CommonServerPlatform.current());

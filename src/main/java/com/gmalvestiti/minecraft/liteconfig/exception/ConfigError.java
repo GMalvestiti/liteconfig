@@ -44,8 +44,6 @@ public enum ConfigError {
     DUPLICATE_ENTRY_NAME("Fields %s and %s in %s resolve to the same persisted name '%s'", true),
     /** Signals that two configs resolve to the same file. */
     CONFLICTING_CONFIG_PATH("Config %s resolves to %s, which is already owned by %s"),
-    /** Signals that one config registration is requested by more than one mod scope. */
-    CONFLICTING_CONFIG_SCOPE("Config %s in %s is already registered for mod '%s', not '%s'", true),
     /** Signals nested creation that would wait for unfinished config initialization. */
     REENTRANT_CONFIG_REGISTRATION("Cannot wait for config %s to finish initialization while creating a config", true),
     /** Signals that reflection cannot read or write a config field. */

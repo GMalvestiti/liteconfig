@@ -1,24 +1,42 @@
 package com.gmalvestiti.minecraft.liteconfig.holder;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Range;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Files;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.*;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.mockito.Mockito.mockStatic;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -27,6 +45,7 @@ class ClientRestartTest {
     void updatesStageRestartValuesAndPreserveThemAcrossLaterEditsAndSaves(@TempDir Path directory)
         throws Exception {
         try (var platform = mockStatic(Platform.class)) {
+            platform.when(Platform::getConfigDir).thenReturn(directory.toAbsolutePath().normalize());
             platform.when(Platform::isClient).thenReturn(true);
             try (ConfigHolder<Preferences> holder = holder(directory)) {
                 Preferences before = holder.data();
@@ -67,6 +86,7 @@ class ClientRestartTest {
     void updateAndSavePersistsDesiredValuesButEventsSeeActiveValues(@TempDir Path directory)
         throws Exception {
         try (var platform = mockStatic(Platform.class)) {
+            platform.when(Platform::getConfigDir).thenReturn(directory.toAbsolutePath().normalize());
             platform.when(Platform::isClient).thenReturn(true);
             try (ConfigHolder<Preferences> holder = holder(directory)) {
                 holder.onUpdate(value -> assertEquals(5, value.restart));
@@ -86,6 +106,7 @@ class ClientRestartTest {
     void invalidOrFailedWritesDoNotReplaceActiveOrPendingState(@TempDir Path directory)
         throws Exception {
         try (var platform = mockStatic(Platform.class)) {
+            platform.when(Platform::getConfigDir).thenReturn(directory.toAbsolutePath().normalize());
             platform.when(Platform::isClient).thenReturn(true);
             try (ConfigHolder<Preferences> holder = holder(directory)) {
                 assertTrue(holder.update(value -> value.restart = 8).accepted());
@@ -110,6 +131,7 @@ class ClientRestartTest {
     void loadingAnEditedFileStagesRatherThanActivatesRestartValues(@TempDir Path directory)
         throws Exception {
         try (var platform = mockStatic(Platform.class)) {
+            platform.when(Platform::getConfigDir).thenReturn(directory.toAbsolutePath().normalize());
             platform.when(Platform::isClient).thenReturn(true);
             try (ConfigHolder<Preferences> holder = holder(directory)) {
                 Files.writeString(holder.path().orElseThrow(), "{ restart: 12, immediate: 4 }");
@@ -122,15 +144,16 @@ class ClientRestartTest {
     }
 
     private static ConfigHolder<Preferences> holder(Path directory) {
-        return LiteConfig.holder(Preferences.class).modId("mod").baseDir(directory).create();
+        return TestFixtures.holder(Preferences.class, directory).identifier("mod").create();
     }
 
     @Test
     void desiredValuesCannotPublishAnInvalidActiveCombination(@TempDir Path directory) {
         try (var platform = mockStatic(Platform.class)) {
+            platform.when(Platform::getConfigDir).thenReturn(directory.toAbsolutePath().normalize());
             platform.when(Platform::isClient).thenReturn(true);
-            try (ConfigHolder<LinkedPreferences> holder = LiteConfig.holder(LinkedPreferences.class)
-                .modId("mod").baseDir(directory).create()) {
+            try (ConfigHolder<LinkedPreferences> holder = TestFixtures.holder(LinkedPreferences.class, directory)
+                .identifier("mod").create()) {
                 assertFalse(holder.update(value -> {
                     value.capacity = 10;
                     value.usage = 8;

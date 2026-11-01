@@ -31,21 +31,21 @@ import java.lang.annotation.Target;
  * }
  * }</pre>
  *
- * <p>The file is {@code <baseDir>/<modId>/<path>/<name><extension>}: {@link #path()} contributes only
- * directories, {@link #name()} contributes only the file, {@link #format()} contributes the
- * extension, and {@code baseDir} is the platform config directory unless
- * {@code ConfigBuilder.baseDir(...)} overrides it. The example above resolves to
- * {@code config/<modId>/mymod.json5}. {@link #modIdDirectory()} can disable the mod id directory shorthand.
+ * <p>The file is {@code <baseDir>/<path>/<name><extension>}: {@link #baseDir()} picks the root,
+ * {@link #path()} contributes only directories, {@link #name()} contributes only the file, and
+ * {@link #format()} contributes the extension. The example above resolves to
+ * {@code config/mymod.json5}. Mods sharing the platform config directory should keep their files
+ * under their own {@link #path()} folder.
  *
  * <p>{@link ConfigType#WORLD} uses {@code <world>/liteconfig} instead of the instance
  * config directory. Before a world loads, its holder exposes defaults without accessing a file.
- * Disabling mod-id scoping requires choosing a unique name or path; conflicting file ownership
- * is rejected with {@code ConfigError.CONFLICTING_CONFIG_PATH}.
+ * Two config classes resolving to one file are rejected with
+ * {@code ConfigError.CONFLICTING_CONFIG_PATH}.
  *
  * <pre>{@code
- * @Config(name = "settings")                         // config/<modId>/settings.json5
- * @Config(name = "client", path = "gui")              // config/<modId>/gui/client.json5
- * @Config(name = "mymod", modIdDirectory = false)     // config/mymod.json5
+ * @Config(name = "settings")                          // config/settings.json5
+ * @Config(name = "client", path = "mymod")            // config/mymod/client.json5
+ * @Config(name = "client", path = "mymod/gui")        // config/mymod/gui/client.json5
  * }</pre>
  */
 @Target(ElementType.TYPE)
@@ -60,11 +60,24 @@ public @interface Config {
     ConfigType type() default ConfigType.SERVER;
 
     /**
-     * Places this file inside its owning mod's directory.
+     * Chooses the directory that {@link #path()} and {@link #name()} resolve inside.
      *
-     * @return {@code true} to resolve {@code <baseDir>/<modId>/<path>/<name>}
+     * <p>Blank by default, which is the platform config directory ({@code config/} in a normal
+     * install). A relative value is resolved against that directory; an absolute value is used
+     * as-is. Ignored by {@link ConfigType#WORLD}, which always lives in the world directory:
+     *
+     * <pre>{@code
+     * @Config(name = "mymod")                            // config/mymod.json5
+     * @Config(name = "mymod", baseDir = "shared")        // config/shared/mymod.json5
+     * @Config(name = "mymod", baseDir = "/srv/mymod")    // /srv/mymod/mymod.json5
+     * }</pre>
+     *
+     * <p>Values that cannot be parsed as a path are rejected with
+     * {@code ConfigError.INVALID_CONFIG_PATH}.
+     *
+     * @return the base directory, or {@code ""} for the platform config directory
      */
-    boolean modIdDirectory() default true;
+    String baseDir() default "";
 
     /**
      * Refuses explicit loads and updates through every holder of this config.
@@ -94,13 +107,14 @@ public @interface Config {
      * Names the config file, and nothing else.
      *
      * <p>Exactly one file-name component — never a directory, and the only place the file name
-     * comes from. With mod-id scoping enabled, short names are isolated from other mods.
+     * comes from. Short names share the directory with other mods, so pick a distinctive name
+     * or put the file under your own {@link #path()}.
      * The extension of the declared {@link #format()} is appended when missing, ignoring case:
      *
      * <pre>{@code
      * name = "mymod"         -> mymod.json5        // recommended for a single file
      * name = "mymod.json5"   -> mymod.json5
-     * name = "client"        -> client.json5       // only inside your own path, see path()
+     * name = "client"        -> client.json5       // distinctive only inside your own path, see path()
      * }</pre>
      *
      * <p>Blank values, the bare extension {@code .json5}, and values containing {@code /} or
@@ -114,24 +128,23 @@ public @interface Config {
     /**
      * Names the directories that contain the file, and nothing else.
      *
-     * <p>A relative directory path resolved under the owning mod directory —
+     * <p>A relative directory path resolved under {@link #baseDir()} —
      * never a file name and never a file extension. Empty by default, which puts the file
-     * straight in the mod directory (or base directory when scoping is disabled). Missing
-     * directories are created on the first save:
+     * straight in the base directory. Missing directories are created on the first save:
      *
      * <pre>{@code
-     * path = "",       name = "settings" -> config/<modId>/settings.json5
-     * path = "gui",    name = "client"   -> config/<modId>/gui/client.json5
-     * path = "gui/hud", name = "hud"     -> config/<modId>/gui/hud/hud.json5
+     * path = "",        name = "settings" -> config/settings.json5
+     * path = "mymod",   name = "client"   -> config/mymod/client.json5
+     * path = "mymod/gui", name = "hud"    -> config/mymod/gui/hud.json5
      *
      * // Wrong: the file name belongs in name(), so this creates a directory called client.json5
-     * path = "client.json5" -> config/<modId>/client.json5/client.json5
+     * path = "client.json5" -> config/client.json5/client.json5
      * }</pre>
      *
-     * <p>Absolute paths, and relative ones that escape the selected mod/base directory, are
+     * <p>Absolute paths, and relative ones that escape the base directory, are
      * rejected with {@code ConfigError.INVALID_CONFIG_PATH}.
      *
-     * @return a relative directory path, or {@code ""} for the selected mod/base directory
+     * @return a relative directory path, or {@code ""} for the base directory
      */
     String path() default "";
 
@@ -142,8 +155,8 @@ public @interface Config {
      * {@link ConfigFormat#TOML} writes TOML instead. The config class itself does not change:
      *
      * <pre>{@code
-     * @Config(name = "settings")                              // config/<modId>/settings.json5
-     * @Config(name = "settings", format = ConfigFormat.TOML)   // config/<modId>/settings.toml
+     * @Config(name = "settings")                              // config/settings.json5
+     * @Config(name = "settings", format = ConfigFormat.TOML)   // config/settings.toml
      * }</pre>
      *
      * <p>Decide before shipping. Changing the format later changes the file name, so the old

@@ -50,7 +50,7 @@ class ConfigStorageTest {
 
         resolver.bindWorld(world);
         storage.write(new WorldConfig());
-        Path file = world.resolve("liteconfig").resolve(TestFixtures.SCOPE.modId()).resolve("world.json5");
+        Path file = world.resolve("liteconfig").resolve("world.json5");
         assertTrue(Files.exists(file));
         assertFalse(Files.exists(installation));
         assertEquals(3, storage.read().value);

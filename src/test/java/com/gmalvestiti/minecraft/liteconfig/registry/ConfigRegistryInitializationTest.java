@@ -118,7 +118,7 @@ class ConfigRegistryInitializationTest {
                 while (!initializingClass && creator.isAlive()) {
                     for (StackTraceElement frame : creator.getStackTrace()) {
                         if (frame.getClassName().equals(ConfigRegistry.class.getName())
-                            && frame.getMethodName().equals("initializeConfigClass")) {
+                            && frame.getMethodName().equals("loadConfigClass")) {
                             initializingClass = true;
                         }
                     }
@@ -146,7 +146,7 @@ class ConfigRegistryInitializationTest {
     }
 
     private static <T> ConfigHolder<T> holder(Class<T> type) {
-        return LiteConfig.holder(type).modId("init-test").baseDir(directory).create();
+        return TestFixtures.holder(type, directory).identifier("init-test").create();
     }
 
     private static Thread thread(String name, AtomicReference<Throwable> failure, Runnable work) {

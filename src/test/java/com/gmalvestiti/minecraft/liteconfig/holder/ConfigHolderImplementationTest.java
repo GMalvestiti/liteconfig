@@ -8,11 +8,10 @@ import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.metadata.ConfigMetadata;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
-import com.gmalvestiti.minecraft.liteconfig.registry.ConfigRegistry;
+import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
@@ -48,8 +47,8 @@ class ConfigHolderImplementationTest {
 
     @Test
     void testRegistrationReturnsItsCanonicalHolder(@TempDir Path tempDir) {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            TestFixtures.SimpleConfig.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            TestFixtures.SimpleConfig.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         try (ConfigHolder<TestFixtures.SimpleConfig> holder = registration.access()) {
             assertSame(holder, registration.access());
             holder.close();
@@ -62,9 +61,9 @@ class ConfigHolderImplementationTest {
     @Test
     void testHoldersShareOneMonitorForAtomicOperations(@TempDir Path tempDir) throws Exception {
         try (ConfigHolder<TestFixtures.SimpleConfig> first =
-                 LiteConfig.holder(TestFixtures.SimpleConfig.class).modId("mod").baseDir(tempDir).create();
+                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create();
              ConfigHolder<TestFixtures.SimpleConfig> second =
-                 LiteConfig.holder(TestFixtures.SimpleConfig.class).modId("mod").baseDir(tempDir).create()) {
+                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create()) {
             assertSame(first, second);
             var state = (com.gmalvestiti.minecraft.liteconfig.engine.state.ConfigState<?>)
                 field(first, "state");
@@ -153,26 +152,26 @@ class ConfigHolderImplementationTest {
 
         holder(tempDir, scope);
 
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("with-extension.json5")).contains("\"value\": 1"));
+        assertTrue(Files.readString(tempDir.resolve("with-extension.json5")).contains("\"value\": 1"));
     }
 
     @Test
     void testAdoptsAnExistingValidFileDuringInitialization(@TempDir Path tempDir) throws Exception {
-        Files.createDirectories(tempDir.resolve("mod"));
-        Files.writeString(tempDir.resolve("mod").resolve("with-extension.json5"), "{\"value\":7}");
+        Files.createDirectories(tempDir);
+        Files.writeString(tempDir.resolve("with-extension.json5"), "{\"value\":7}");
         ConfigScope scope = spy(new ConfigScope("mod"));
 
         ConfigHolder<TestFixtures.ConfigWithExtension> holder = holder(tempDir, scope);
 
         assertEquals(7, holder.data().value, "a valid file must seed the holder without calling load()");
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("with-extension.json5")).contains("\"value\": 7"),
+        assertTrue(Files.readString(tempDir.resolve("with-extension.json5")).contains("\"value\": 7"),
             "adopted values must survive the write-back");
     }
 
     @Test
     void testBacksUpAnInvalidFileAndPersistsDefaultsDuringInitialization(@TempDir Path tempDir) throws Exception {
-        Files.createDirectories(tempDir.resolve("mod"));
-        Path file = tempDir.resolve("mod").resolve("with-extension.json5");
+        Files.createDirectories(tempDir);
+        Path file = tempDir.resolve("with-extension.json5");
         Files.writeString(file, "{\"value\":-5}");
         ConfigScope scope = spy(new ConfigScope("mod"));
 
@@ -180,7 +179,7 @@ class ConfigHolderImplementationTest {
 
         assertEquals(1, holder.data().value);
         assertTrue(Files.readString(file).contains("\"value\": 1"));
-        try (var entries = Files.list(tempDir.resolve("mod"))) {
+        try (var entries = Files.list(tempDir)) {
             assertEquals(1, entries.filter(p -> p.getFileName().toString().contains(".corrupt-")).count());
         }
     }
@@ -188,9 +187,8 @@ class ConfigHolderImplementationTest {
     @Test
     void testPublishesTheSchemaOfTheConfigItHolds(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ConstrainedConfig> holder =
-            LiteConfig.holder(TestFixtures.ConstrainedConfig.class)
-                .modId("mod")
-                .baseDir(tempDir.toString())
+            TestFixtures.holder(TestFixtures.ConstrainedConfig.class, tempDir)
+                .identifier("mod")
                 .create();
 
         ConfigMetadata metadata = holder.metadata();
@@ -216,7 +214,7 @@ class ConfigHolderImplementationTest {
             assertSame(gameThread, Thread.currentThread());
             notifications.add("save-" + state.value);
             try {
-                assertTrue(Files.readString(tempDir.resolve("mod").resolve("with-extension.json5"))
+                assertTrue(Files.readString(tempDir.resolve("with-extension.json5"))
                     .contains("\"value\": " + state.value));
             } catch (java.io.IOException failure) {
                 throw new AssertionError(failure);
@@ -229,7 +227,7 @@ class ConfigHolderImplementationTest {
 
         assertEquals(List.of("update-2", "save-2", "update-3"), notifications);
         assertEquals(3, holder.data().value);
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("with-extension.json5"))
+        assertTrue(Files.readString(tempDir.resolve("with-extension.json5"))
             .contains("\"value\": 2"));
     }
 
@@ -237,9 +235,9 @@ class ConfigHolderImplementationTest {
     void testClosingRemovesAllSubscriptionsAndInvalidatesEveryHolder(@TempDir Path tempDir)
         throws Exception {
         try (ConfigHolder<TestFixtures.SimpleConfig> first =
-                 LiteConfig.holder(TestFixtures.SimpleConfig.class).modId("mod").baseDir(tempDir).create();
+                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create();
              ConfigHolder<TestFixtures.SimpleConfig> second =
-                 LiteConfig.holder(TestFixtures.SimpleConfig.class).modId("mod").baseDir(tempDir).create()) {
+                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create()) {
             List<String> events = new ArrayList<>();
             List<ConfigSubscription> removed = List.of(
                 first.onUpdate(state -> events.add("closed-update")),
@@ -320,8 +318,8 @@ class ConfigHolderImplementationTest {
 
     @Test
     void testClosingDuringAnEventSkipsLaterRegistrationEvents(@TempDir Path tempDir) {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         ConfigHolder<TestFixtures.ConfigWithExtension> holder =
             registration.access();
         List<Integer> seen = new ArrayList<>();
@@ -343,8 +341,8 @@ class ConfigHolderImplementationTest {
     @Test
     void testClosingInsideTheMutatorFinishesAcceptedWorkThenRetainsPublishedState(@TempDir Path tempDir)
         throws Exception {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         ConfigHolder<TestFixtures.ConfigWithExtension> closingHolder = registration.access();
 
         assertTrue(closingHolder.update(state -> {
@@ -365,8 +363,8 @@ class ConfigHolderImplementationTest {
     @Test
     void testClosingDuringExternalStateWriteDefersReleaseAndSuppressesAllEvents(@TempDir Path tempDir)
         throws Exception {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         ConfigHolder<TestFixtures.ConfigWithExtension> first =
             registration.access();
         ConfigHolder<TestFixtures.ConfigWithExtension> second =
@@ -402,8 +400,8 @@ class ConfigHolderImplementationTest {
     @Test
     void testRemoteEventCanCloseAnotherAliasDuringDirectStateWrite(@TempDir Path tempDir)
         throws Exception {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         ConfigHolder<TestFixtures.ConfigWithExtension> first =
             registration.access();
         ConfigHolder<TestFixtures.ConfigWithExtension> second =
@@ -440,7 +438,7 @@ class ConfigHolderImplementationTest {
     @Test
     void testDeferredCleanupDoesNotReplaceAnOperationError(@TempDir Path tempDir) throws Exception {
         ConfigHolder<StrictOwnershipConfig> holder =
-            LiteConfig.holder(StrictOwnershipConfig.class).modId("mod").baseDir(tempDir).create();
+            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).identifier("mod").create();
         Object state = field(holder, "state");
         Error primary = new AssertionError("Mutation failed");
         IllegalStateException cleanup = new IllegalStateException("Cleanup failed");
@@ -463,7 +461,7 @@ class ConfigHolderImplementationTest {
     void testDeferredCleanupDoesNotReplaceATranslatedOperationFailure(@TempDir Path tempDir)
         throws Exception {
         ConfigHolder<StrictOwnershipConfig> holder =
-            LiteConfig.holder(StrictOwnershipConfig.class).modId("mod").baseDir(tempDir).create();
+            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).identifier("mod").create();
         Object state = field(holder, "state");
         IllegalArgumentException primary = new IllegalArgumentException("Mutation failed");
         IllegalStateException cleanup = new IllegalStateException("Cleanup failed");
@@ -486,7 +484,7 @@ class ConfigHolderImplementationTest {
     void testSuccessfulOperationStillReportsDeferredCleanupFailure(@TempDir Path tempDir)
         throws Exception {
         ConfigHolder<StrictOwnershipConfig> holder =
-            LiteConfig.holder(StrictOwnershipConfig.class).modId("mod").baseDir(tempDir).create();
+            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).identifier("mod").create();
         Object state = field(holder, "state");
         IllegalStateException cleanup = new IllegalStateException("Cleanup failed");
         TestSyncPlatform.setManifestScheduler(() -> {
@@ -505,7 +503,7 @@ class ConfigHolderImplementationTest {
     @Test
     void testDeferredCleanupCannotSuppressAnErrorOntoItself(@TempDir Path tempDir) {
         ConfigHolder<StrictOwnershipConfig> holder =
-            LiteConfig.holder(StrictOwnershipConfig.class).modId("mod").baseDir(tempDir).create();
+            TestFixtures.holder(StrictOwnershipConfig.class, tempDir).identifier("mod").create();
         Error primary = new AssertionError("Shared failure");
         TestSyncPlatform.setManifestScheduler(() -> {
             throw primary;
@@ -520,13 +518,13 @@ class ConfigHolderImplementationTest {
 
     @Test
     void testPendingReturnsTheFullIsolatedRemoteSnapshot(@TempDir Path tempDir) {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         try (ConfigHolder<TestFixtures.ConfigWithExtension> holder =
                  registration.access()) {
             assertEquals(ConfigType.SERVER, holder.type());
             assertTrue(holder.isActive());
-            assertEquals(tempDir.resolve("mod").resolve("with-extension.json5").toAbsolutePath(),
+            assertEquals(tempDir.resolve("with-extension.json5").toAbsolutePath(),
                 holder.path().orElseThrow());
             assertTrue(holder.pending().isEmpty());
 
@@ -556,8 +554,8 @@ class ConfigHolderImplementationTest {
     @Test
     void testRemoteOwnershipRefusesLocalOperationsWithoutPublishingOrWriting(@TempDir Path tempDir)
         throws Exception {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            TestFixtures.ConfigWithExtension.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         try (ConfigHolder<TestFixtures.ConfigWithExtension> holder =
                  registration.access()) {
             Path file = holder.path().orElseThrow();
@@ -588,8 +586,8 @@ class ConfigHolderImplementationTest {
 
     @Test
     void testRemoteOwnershipHonorsStrictOperationPolicies(@TempDir Path tempDir) {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            StrictOwnershipConfig.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            StrictOwnershipConfig.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         try (ConfigHolder<StrictOwnershipConfig> holder = registration.access()) {
             var active = holder.copy();
             registration.state().writing(() -> registration.state().replaceRemote(active, null, null));
@@ -607,8 +605,8 @@ class ConfigHolderImplementationTest {
     @Test
     void testInactiveWorldOwnershipHasNoPathAndRemoteStateActivatesIt(@TempDir Path tempDir)
         throws Exception {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            InactiveWorldConfig.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            InactiveWorldConfig.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         try (ConfigHolder<InactiveWorldConfig> holder = registration.access()) {
             assertEquals(ConfigType.WORLD, holder.type());
             assertFalse(holder.isActive());
@@ -635,8 +633,8 @@ class ConfigHolderImplementationTest {
 
     @Test
     void testInactiveAndRemoteSaveRefusalsSelectWritePolicyNotReadOrUpdatePolicy(@TempDir Path tempDir) {
-        var registration = RegisteredConfigs.create(new ConfigSettings<>(
-            StrictWorldWriteConfig.class, new ConfigScope("mod"), tempDir));
+        var registration = RegisteredConfigs.create(
+            StrictWorldWriteConfig.class, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
         try (ConfigHolder<StrictWorldWriteConfig> holder = registration.access()) {
             holder.load();
             assertFalse(holder.update(state -> state.value = 8).accepted());
@@ -681,11 +679,9 @@ class ConfigHolderImplementationTest {
         Path tempDir,
         ConfigScope scope
     ) {
-        ConfigSettings<TestFixtures.ConfigWithExtension> settings = new ConfigSettings<>(
+        return RegisteredConfigs.create(
             TestFixtures.ConfigWithExtension.class,
             scope,
-            tempDir.toAbsolutePath().normalize()
-        );
-        return RegisteredConfigs.create(settings).access();
+            tempDir.toAbsolutePath().normalize(), new ConfigFileOwnership()).access();
     }
 }

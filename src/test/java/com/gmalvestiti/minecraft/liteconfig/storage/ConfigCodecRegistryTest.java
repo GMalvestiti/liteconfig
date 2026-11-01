@@ -1,36 +1,96 @@
 package com.gmalvestiti.minecraft.liteconfig.storage;
 
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigFormat;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.metadata.ConfigFieldPlan;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigCodecRegistry;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.Gson;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.GsonBuilder;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.JsonObject;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.JsonParseException;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.reflect.TypeToken;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.mojang.serialization.Codec;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.mojang.serialization.DataResult;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import io.netty.buffer.ByteBuf;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import io.netty.buffer.Unpooled;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.codec.ByteBufCodecs;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.codec.StreamCodec;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.lang.reflect.Type;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Files;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
 
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -56,9 +116,8 @@ class ConfigCodecRegistryTest {
     @Test
     void testRoundTripsClassAndGenericCodecsThroughAFile(@TempDir Path tempDir) throws Exception {
         registerCodecs();
-        ConfigHolder<CodecConfig> holder = LiteConfig.holder(CodecConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        ConfigHolder<CodecConfig> holder = TestFixtures.holder(CodecConfig.class, tempDir)
+            .identifier("mod")
             .create();
 
         holder.updateAndSave(config -> {
@@ -66,7 +125,7 @@ class ConfigCodecRegistryTest {
             config.palette = List.of(new RgbColor(8, 9), new RgbColor(10, 11));
         });
 
-        String stored = Files.readString(tempDir.resolve("mod").resolve("codec-values.json5"));
+        String stored = Files.readString(tempDir.resolve("codec-values.json5"));
         assertTrue(stored.contains("\"primary\": \"3:4\""));
         assertTrue(stored.contains("\"palette\": \"8:9;10:11\""));
 
@@ -85,20 +144,20 @@ class ConfigCodecRegistryTest {
         Codec<HolderValue> codec = Codec.INT.xmap(HolderValue::new, HolderValue::value);
         StreamCodec<ByteBuf, HolderValue> streamCodec =
             ByteBufCodecs.VAR_INT.map(HolderValue::new, HolderValue::value);
+        ConfigPathResolver.useConfigDir(tempDir);
         ConfigHolder<HolderCodecConfig> holder = LiteConfig.holder(
                 HolderCodecConfig.class,
                 codecs -> codecs
                     .registerCodec(HolderValue.class, codec)
                     .registerStreamCodec(HolderValue.class, streamCodec))
-            .modId("mod")
-            .baseDir(tempDir)
+            .identifier("mod")
             .create();
 
         holder.updateAndSave(config -> config.value = new HolderValue(4));
 
         assertTrue(LiteConfig.codecs().find(HolderValue.class).isPresent());
         assertTrue(LiteConfig.codecs().findStream(HolderValue.class).isPresent());
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("holder-codec.json5")).contains("\"value\": 4"));
+        assertTrue(Files.readString(tempDir.resolve("holder-codec.json5")).contains("\"value\": 4"));
     }
 
     @Test
@@ -126,9 +185,8 @@ class ConfigCodecRegistryTest {
     @Test
     void testRoundTripsClassAndGenericCodecsThroughToml(@TempDir Path tempDir) throws Exception {
         registerCodecs();
-        ConfigHolder<TomlCodecConfig> holder = LiteConfig.holder(TomlCodecConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        ConfigHolder<TomlCodecConfig> holder = TestFixtures.holder(TomlCodecConfig.class, tempDir)
+            .identifier("mod")
             .create();
 
         holder.updateAndSave(config -> {
@@ -136,7 +194,7 @@ class ConfigCodecRegistryTest {
             config.palette = List.of(new RgbColor(8, 9), new RgbColor(10, 11));
         });
 
-        String stored = Files.readString(tempDir.resolve("mod").resolve("codec-values.toml"));
+        String stored = Files.readString(tempDir.resolve("codec-values.toml"));
         assertTrue(stored.contains("primary = \"3:4\""));
         assertTrue(stored.contains("palette = \"8:9;10:11\""));
 
@@ -304,9 +362,8 @@ class ConfigCodecRegistryTest {
         LiteConfig.codecs()
             .registerCodec(NetworkRange.class, NETWORK_RANGE_CODEC)
             .registerStreamCodec(NetworkRange.class, NETWORK_RANGE_STREAM_CODEC);
-        ConfigHolder<NetworkCodecConfig> holder = LiteConfig.holder(NetworkCodecConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        ConfigHolder<NetworkCodecConfig> holder = TestFixtures.holder(NetworkCodecConfig.class, tempDir)
+            .identifier("mod")
             .create();
 
         holder.updateAndSave(config -> config.range = new NetworkRange(4, 12));
@@ -326,7 +383,7 @@ class ConfigCodecRegistryTest {
 
         assertEquals(new NetworkRange(4, 12), holder.data().range);
         assertEquals(new NetworkRange(8, 20), decoded);
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("network-codec.json5")).contains("\"minimum\": 4"));
+        assertTrue(Files.readString(tempDir.resolve("network-codec.json5")).contains("\"minimum\": 4"));
     }
 
     private static void registerCodecs() {

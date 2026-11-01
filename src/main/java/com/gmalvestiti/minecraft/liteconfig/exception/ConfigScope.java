@@ -18,7 +18,7 @@ import java.util.Objects;
  * {@link ConfigError#template()} needs. {@link LiteConfigException} stores the raw message body;
  * the scope assembles the final prefixed text for both exceptions and log messages.
  *
- * <p>Messages go under the logger name {@code liteconfig/<modId>} and are formatted as
+ * <p>Messages go under the logger name {@code liteconfig/<identifier>} and are formatted as
  * {@code [modId] message}, matching exception message prefixes. Routing and filtering are
  * controlled by the host's logging configuration.
  *

@@ -42,7 +42,7 @@ class ConfigHolderSynchronousTest {
         ThreadBoundConfig.gameThread = Thread.currentThread();
         ThreadBoundConfig.events.clear();
         try (ConfigHolder<ThreadBoundConfig> holder =
-            LiteConfig.holder(ThreadBoundConfig.class).modId("mod").baseDir(tempDir).create()) {
+            TestFixtures.holder(ThreadBoundConfig.class, tempDir).identifier("mod").create()) {
             assertTrue(ThreadBoundConfig.events.contains("validate"));
             assertTrue(ThreadBoundConfig.events.contains("before-save"));
             assertTrue(ThreadBoundConfig.events.contains("copy"));
@@ -83,7 +83,7 @@ class ConfigHolderSynchronousTest {
             config.value = 7;
         }).accepted());
         assertEquals(7, holder.data().value);
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("with-extension.json5")).contains("\"value\": 7"));
+        assertTrue(Files.readString(tempDir.resolve("with-extension.json5")).contains("\"value\": 7"));
 
         holder.update(config -> {
             assertSame(gameThread, Thread.currentThread());
@@ -94,7 +94,7 @@ class ConfigHolderSynchronousTest {
         assertEquals(7, holder.data().value);
         holder.update(config -> config.value = 9);
         holder.save();
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("with-extension.json5")).contains("\"value\": 9"));
+        assertTrue(Files.readString(tempDir.resolve("with-extension.json5")).contains("\"value\": 9"));
     }
 
     @Test
@@ -104,7 +104,7 @@ class ConfigHolderSynchronousTest {
         ThreadBoundConfig.listenerOperation = null;
         AtomicInteger rejected = new AtomicInteger();
         try (ConfigHolder<ThreadBoundConfig> holder =
-            LiteConfig.holder(ThreadBoundConfig.class).modId("mod").baseDir(tempDir).create()) {
+            TestFixtures.holder(ThreadBoundConfig.class, tempDir).identifier("mod").create()) {
             ThreadBoundConfig.nestedOperation = () -> {
                 LiteConfigException failure = assertThrows(LiteConfigException.class, holder::save);
                 assertEquals(ConfigError.NESTED_CONFIG_OPERATION, failure.error());
@@ -131,7 +131,7 @@ class ConfigHolderSynchronousTest {
         ThreadBoundConfig.events.clear();
         AtomicInteger listenerOperations = new AtomicInteger();
         try (ConfigHolder<ThreadBoundConfig> holder =
-            LiteConfig.holder(ThreadBoundConfig.class).modId("mod").baseDir(tempDir).create()) {
+            TestFixtures.holder(ThreadBoundConfig.class, tempDir).identifier("mod").create()) {
             ThreadBoundConfig.nestedOperation = null;
             ThreadBoundConfig.listenerOperation = () -> {
                 if (listenerOperations.getAndIncrement() == 0) {
@@ -155,8 +155,7 @@ class ConfigHolderSynchronousTest {
     void testDistinctRegistrationsCanMutateInOneSynchronousCallingThreadFlow(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.ConfigWithExtension> first = holder(tempDir.resolve("first"));
         ConfigHolder<TestFixtures.SimpleConfig> second =
-            LiteConfig.holder(TestFixtures.SimpleConfig.class).modId("mod")
-                .baseDir(tempDir.resolve("second")).create();
+            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir.resolve("second")).identifier("mod").create();
         Thread gameThread = Thread.currentThread();
 
         assertTrue(first.update(config -> {
@@ -190,7 +189,7 @@ class ConfigHolderSynchronousTest {
         ThreadBoundConfig.events.clear();
         AtomicInteger hookCalls = new AtomicInteger();
         try (ConfigHolder<ThreadBoundConfig> holder =
-            LiteConfig.holder(ThreadBoundConfig.class).modId("mod").baseDir(tempDir).create()) {
+            TestFixtures.holder(ThreadBoundConfig.class, tempDir).identifier("mod").create()) {
             holder.update(config -> config.value = 7);
             ThreadBoundConfig.nestedOperation = () -> {
                 ThreadBoundConfig.nestedOperation = null;
@@ -205,7 +204,7 @@ class ConfigHolderSynchronousTest {
 
             if (saving) {
                 holder.save();
-                assertTrue(Files.readString(tempDir.resolve("mod").resolve("thread-bound.json5"))
+                assertTrue(Files.readString(tempDir.resolve("thread-bound.json5"))
                     .contains("\"value\": 7"));
             } else {
                 holder.load();
@@ -235,8 +234,8 @@ class ConfigHolderSynchronousTest {
     @Test
     void testRejectsUpdatesThatFailValidationWithoutPublishing(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.StrictUpdateConfigWithExtension> holder =
-            LiteConfig.holder(TestFixtures.StrictUpdateConfigWithExtension.class)
-                .modId("mod").baseDir(tempDir).create();
+            TestFixtures.holder(TestFixtures.StrictUpdateConfigWithExtension.class, tempDir)
+                .identifier("mod").create();
 
         LiteConfigException failure = assertThrows(LiteConfigException.class,
             () -> holder.update(config -> config.value = -1));
@@ -260,14 +259,14 @@ class ConfigHolderSynchronousTest {
     @Test
     void testFallsBackAndBacksUpMalformedDataOnLoad(@TempDir Path tempDir) throws Exception {
         ConfigHolder<TestFixtures.ConfigWithExtension> holder = holder(tempDir);
-        Path file = tempDir.resolve("mod").resolve("with-extension.json5");
+        Path file = tempDir.resolve("with-extension.json5");
         Files.writeString(file, "{");
 
         holder.load();
 
         assertEquals(1, holder.data().value);
         assertFalse(Files.exists(file));
-        try (var entries = Files.list(tempDir.resolve("mod"))) {
+        try (var entries = Files.list(tempDir)) {
             assertEquals(1, entries.filter(p -> p.getFileName().toString().contains(".corrupt-")).count());
         }
     }
@@ -275,16 +274,16 @@ class ConfigHolderSynchronousTest {
     @Test
     void testThrowsOnMalformedDataUnderStrictReadPolicy(@TempDir Path tempDir) throws Exception {
         ConfigHolder<TestFixtures.StrictConfigWithExtension> holder =
-            LiteConfig.holder(TestFixtures.StrictConfigWithExtension.class)
-                .modId("mod").baseDir(tempDir).create();
-        Path file = tempDir.resolve("mod").resolve("strict-with-extension.json5");
+            TestFixtures.holder(TestFixtures.StrictConfigWithExtension.class, tempDir)
+                .identifier("mod").create();
+        Path file = tempDir.resolve("strict-with-extension.json5");
         Files.writeString(file, "{");
 
         LiteConfigException failure = assertThrows(LiteConfigException.class, holder::load);
 
         assertEquals(ConfigError.MALFORMED_CONFIG_DATA, failure.error());
         assertTrue(Files.exists(file));
-        try (var entries = Files.list(tempDir.resolve("mod"))) {
+        try (var entries = Files.list(tempDir)) {
             assertEquals(0, entries.filter(p -> p.getFileName().toString().contains(".corrupt-")).count());
         }
     }
@@ -353,7 +352,7 @@ class ConfigHolderSynchronousTest {
     void testPublishesWholeSnapshotsToReadersWhileMutatingOnlyOnTheGameThread(@TempDir Path tempDir)
         throws Exception {
         ConfigHolder<TestFixtures.SimpleConfig> holder =
-            LiteConfig.holder(TestFixtures.SimpleConfig.class).modId("mod").baseDir(tempDir).create();
+            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).identifier("mod").create();
         holder.update(config -> {
             config.value = 0;
             config.text = "0";
@@ -398,8 +397,8 @@ class ConfigHolderSynchronousTest {
     }
 
     private static ConfigHolder<TestFixtures.ConfigWithExtension> holder(Path tempDir) {
-        return LiteConfig.holder(TestFixtures.ConfigWithExtension.class)
-            .modId("mod").baseDir(tempDir).create();
+        return TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
+            .identifier("mod").create();
     }
 
     @Config(name = "thread-bound", stateCloner = ThreadBoundCloner.class)

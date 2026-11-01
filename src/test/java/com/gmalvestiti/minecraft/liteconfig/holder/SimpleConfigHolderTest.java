@@ -83,7 +83,7 @@ class SimpleConfigHolderTest {
     @Test
     void testFallsBackAndBacksUpMalformedDataOnLoad(@TempDir Path tempDir) throws Exception {
         ConfigHolder<TestFixtures.ConfigWithExtension> holder = holder(tempDir);
-        Path file = tempDir.resolve("mod").resolve("with-extension.json5");
+        Path file = tempDir.resolve("with-extension.json5");
         Files.writeString(file, "{");
 
         holder.load();
@@ -98,14 +98,13 @@ class SimpleConfigHolderTest {
     @Test
     void testPreservesNewerVersionBeforeSavingDefaults(@TempDir Path tempDir) throws Exception {
         String original = "{\"configVersion\":9,\"hud\":{\"scale\":7},\"profile\":\"future\"}";
-        Path file = tempDir.resolve("mod").resolve("versioned.json5");
+        Path file = tempDir.resolve("versioned.json5");
         Files.createDirectories(file.getParent());
         Files.writeString(file, original);
 
         ConfigHolder<TestFixtures.VersionedConfig> holder =
-            LiteConfig.holder(TestFixtures.VersionedConfig.class)
-                .modId("mod")
-                .baseDir(tempDir.toString())
+            TestFixtures.holder(TestFixtures.VersionedConfig.class, tempDir)
+                .identifier("mod")
                 .create();
 
         assertEquals(2, holder.data().hud.scale);
@@ -122,7 +121,7 @@ class SimpleConfigHolderTest {
     @Test
     void testThrowsOnMalformedDataUnderStrictReadPolicy(@TempDir Path tempDir) throws Exception {
         ConfigHolder<TestFixtures.StrictReadConfigWithExtension> holder = strictReadHolder(tempDir);
-        Path file = tempDir.resolve("mod").resolve("strict-read-with-extension.json5");
+        Path file = tempDir.resolve("strict-read-with-extension.json5");
         Files.writeString(file, "{");
 
         LiteConfigException failure = assertThrows(LiteConfigException.class, holder::load);
@@ -135,23 +134,20 @@ class SimpleConfigHolderTest {
     }
 
     private static ConfigHolder<TestFixtures.ConfigWithExtension> holder(Path tempDir) {
-        return LiteConfig.holder(TestFixtures.ConfigWithExtension.class)
-            .modId("mod")
-            .baseDir(tempDir.toString())
+        return TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
+            .identifier("mod")
             .create();
     }
 
     private static ConfigHolder<TestFixtures.StrictReadConfigWithExtension> strictReadHolder(Path tempDir) {
-        return LiteConfig.holder(TestFixtures.StrictReadConfigWithExtension.class)
-            .modId("mod")
-            .baseDir(tempDir.toString())
+        return TestFixtures.holder(TestFixtures.StrictReadConfigWithExtension.class, tempDir)
+            .identifier("mod")
             .create();
     }
 
     private static ConfigHolder<TestFixtures.StrictUpdateConfigWithExtension> strictUpdateHolder(Path tempDir) {
-        return LiteConfig.holder(TestFixtures.StrictUpdateConfigWithExtension.class)
-            .modId("mod")
-            .baseDir(tempDir.toString())
+        return TestFixtures.holder(TestFixtures.StrictUpdateConfigWithExtension.class, tempDir)
+            .identifier("mod")
             .create();
     }
 }

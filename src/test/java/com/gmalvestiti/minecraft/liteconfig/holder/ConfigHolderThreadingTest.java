@@ -73,9 +73,10 @@ class ConfigHolderThreadingTest {
         Class<?> api = isolated.loadClass(LiteConfig.class.getName());
         Class<?> holderApi = isolated.loadClass(ConfigHolder.class.getName());
         Class<?> config = isolated.loadClass(EarlyConfig.class.getName());
+        isolated.loadClass("com.gmalvestiti.minecraft.liteconfig.storage.ConfigPathResolver")
+            .getMethod("useConfigDir", Path.class).invoke(null, directory);
         Object builder = api.getMethod("holder", Class.class).invoke(null, config);
-        builder.getClass().getMethod("modId", String.class).invoke(builder, "early");
-        builder.getClass().getMethod("baseDir", Path.class).invoke(builder, directory);
+        builder.getClass().getMethod("identifier", String.class).invoke(builder, "early");
         Object holder = builder.getClass().getMethod("create").invoke(builder);
         try {
             holderApi.getMethod("load").invoke(holder);
@@ -93,7 +94,7 @@ class ConfigHolderThreadingTest {
         ConfigRegistryIsolation.beforeGameStartup();
         ProbeConfig.userCalls.set(0);
         ProbeConfig.migrations.set(0);
-        Path file = directory.resolve("mod").resolve("thread-probe.json5");
+        Path file = directory.resolve("thread-probe.json5");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "{\"configVersion\":1,\"value\":2}");
         AtomicReference<ConfigHolder<ProbeConfig>> created = new AtomicReference<>();
@@ -150,8 +151,8 @@ class ConfigHolderThreadingTest {
     @Test
     void holderEventsAndEntryListenersRunOutsideTheMonitorAndOnTheCallingThread(@TempDir Path directory) {
         ListenerProbe.fieldListenerHeldMonitor.set(false);
-        try (ConfigHolder<ListenerProbe> holder = LiteConfig.holder(ListenerProbe.class)
-            .modId("mod").baseDir(directory).create()) {
+        try (ConfigHolder<ListenerProbe> holder = TestFixtures.holder(ListenerProbe.class, directory)
+            .identifier("mod").create()) {
             Object monitor = operationLock(holder);
             ListenerProbe.operationMonitor.set(monitor);
             AtomicBoolean holderEventHeldMonitor = new AtomicBoolean();
@@ -216,8 +217,8 @@ class ConfigHolderThreadingTest {
     void readOnlyPolicyWorksFromAnyCallerAndStillAllowsLocalSave(@TempDir Path directory)
         throws Exception {
         try (ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder =
-                 LiteConfig.holder(TestFixtures.ReadOnlyConfigWithExtension.class)
-                     .modId("mod").baseDir(directory).create()) {
+                 TestFixtures.holder(TestFixtures.ReadOnlyConfigWithExtension.class, directory)
+                     .identifier("mod").create()) {
             onWorker(() -> {
                 holder.load();
                 holder.save();
@@ -364,7 +365,7 @@ class ConfigHolderThreadingTest {
     }
 
     private static ConfigHolder<ProbeConfig> probe(Path directory) {
-        return LiteConfig.holder(ProbeConfig.class).modId("mod").baseDir(directory).create();
+        return TestFixtures.holder(ProbeConfig.class, directory).identifier("mod").create();
     }
 
     private static Object operationLock(ConfigHolder<?> holder) {

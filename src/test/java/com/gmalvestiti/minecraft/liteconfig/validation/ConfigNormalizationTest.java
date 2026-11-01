@@ -151,14 +151,14 @@ class ConfigNormalizationTest {
         assertTrue(holder.update(candidate -> candidate.nested.mode = " safe ").accepted());
         assertTrue(holder.updateAndSave(candidate -> candidate.database = " SQLITE ").accepted());
         assertEquals("sqlite", holder.data().database);
-        assertTrue(Files.readString(directory.resolve("mod").resolve("normalization.json5")).contains("sqlite"));
+        assertTrue(Files.readString(directory.resolve("normalization.json5")).contains("sqlite"));
         holder.close();
     }
 
     @Test
     void normalizesLoadedRootAndNestedValues(@TempDir Path directory) throws IOException {
-        Files.createDirectories(directory.resolve("mod"));
-        Files.writeString(directory.resolve("mod").resolve("normalization.json5"),
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve("normalization.json5"),
             "{\"database\":\" MYSQL \",\"nested\":{\"mode\":\" fast \"},\"preserved\":\" cUsToM \"}");
         ConfigHolder<Choices> holder = holder(directory);
         assertEquals("mysql", holder.data().database);
@@ -171,7 +171,7 @@ class ConfigNormalizationTest {
     void explicitLoadNormalizesValuesAndFallbackReusesNormalizedDefaults(@TempDir Path directory)
         throws IOException {
         try (ConfigHolder<Choices> holder = holder(directory)) {
-            Path file = directory.resolve("mod").resolve("normalization.json5");
+            Path file = directory.resolve("normalization.json5");
             Files.writeString(file, "{\"database\":\" MYSQL \",\"nested\":{\"mode\":\" fast \"}}");
 
             holder.load();
@@ -189,7 +189,7 @@ class ConfigNormalizationTest {
     }
 
     private static ConfigHolder<Choices> holder(Path directory) {
-        return LiteConfig.holder(Choices.class).modId("mod").baseDir(directory.toString()).create();
+        return TestFixtures.holder(Choices.class, directory).identifier("mod").create();
     }
 
     @Config(name = "normalization")

@@ -1,56 +1,106 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
+import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.UpdateResult;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigRegistry;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.TestSyncPlatform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.mojang.serialization.Codec;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import io.netty.buffer.ByteBuf;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import io.netty.handler.codec.EncoderException;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.AfterEach;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.codec.StreamCodec;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import net.minecraft.network.VarInt;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.BeforeEach;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.params.ParameterizedTest;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Files;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.ArrayList;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.Collections;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.LinkedHashMap;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.LinkedHashSet;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.Map;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.Set;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.CountDownLatch;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -194,7 +244,7 @@ class ConfigSyncLimitsTest {
 
     @Test
     void builtInLimitInInitialFileUsesReadFallback(@TempDir Path directory) throws Exception {
-        Path file = directory.resolve("mod").resolve("collections.json5");
+        Path file = directory.resolve("collections.json5");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "{\"list\":[" + "1,".repeat(16_384) + "1]}");
         try (ConfigHolder<CollectionConfig> holder = holder(CollectionConfig.class, directory)) {
@@ -283,7 +333,7 @@ class ConfigSyncLimitsTest {
 
     @Test
     void oversizedInitialFileFallsBackBeforeAdvertising(@TempDir Path directory) throws Exception {
-        Path file = directory.resolve("mod").resolve("payload.json5");
+        Path file = directory.resolve("payload.json5");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "{\"first\":" + ConfigSyncProtocol.MAX_CONFIG_BYTES + ",\"second\":0}");
         try (ConfigHolder<PayloadConfig> holder = holder(PayloadConfig.class, directory)) {
@@ -298,7 +348,7 @@ class ConfigSyncLimitsTest {
         LiteConfigException failure = assertThrows(LiteConfigException.class,
             () -> holder(OversizedDefaults.class, directory).close());
         assertEquals(ConfigError.VALIDATION_FAILED, failure.error());
-        assertFalse(Files.exists(directory.resolve("mod").resolve("oversized-defaults.json5")));
+        assertFalse(Files.exists(directory.resolve("oversized-defaults.json5")));
         assertTrue(ConfigSyncRegistry.values().isEmpty());
     }
 
@@ -334,6 +384,7 @@ class ConfigSyncLimitsTest {
     @Test
     void clientAndUnsyncedFieldsDoNotHaveWireSizeLimits(@TempDir Path directory) {
         try (var platform = org.mockito.Mockito.mockStatic(com.gmalvestiti.minecraft.liteconfig.platform.Platform.class)) {
+            platform.when(com.gmalvestiti.minecraft.liteconfig.platform.Platform::getConfigDir).thenReturn(directory.toAbsolutePath().normalize());
             platform.when(com.gmalvestiti.minecraft.liteconfig.platform.Platform::isClient).thenReturn(true);
             try (ConfigHolder<ClientPayloadConfig> client = holder(ClientPayloadConfig.class, directory);
                  ConfigHolder<LocalPayloadConfig> local = holder(LocalPayloadConfig.class, directory)) {
@@ -424,7 +475,7 @@ class ConfigSyncLimitsTest {
     void failedWorldLoadReleasesItsAdmittedSlot(@TempDir Path directory) throws Exception {
         reserveSlots(ConfigSyncProtocol.MAX_MANIFEST_ENTRIES - 1, directory);
         Path worldRoot = directory.resolve("world");
-        Path file = worldRoot.resolve("liteconfig").resolve("mod").resolve("strict-world-payload.json5");
+        Path file = worldRoot.resolve("liteconfig").resolve("strict-world-payload.json5");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "{\"first\":" + ConfigSyncProtocol.MAX_CONFIG_BYTES + ",\"second\":0}");
         try (ConfigHolder<StrictWorldPayloadConfig> world = holder(StrictWorldPayloadConfig.class, directory)) {
@@ -453,13 +504,13 @@ class ConfigSyncLimitsTest {
     }
 
     private static <T> ConfigHolder<T> holder(Class<T> type, Path directory) {
-        return LiteConfig.holder(type).modId("mod").baseDir(directory).create();
+        return TestFixtures.holder(type, directory).identifier("mod").create();
     }
 
     private void reserveSlots(int count, Path directory) {
         for (int index = 0; index < count; index++) {
-            RegisteredConfig<WorldPayloadConfig> config = RegisteredConfigs.create(new ConfigSettings<>(
-                WorldPayloadConfig.class, new ConfigScope("reserved" + index), directory));
+            RegisteredConfig<WorldPayloadConfig> config = RegisteredConfigs.create(
+                WorldPayloadConfig.class, new ConfigScope("reserved" + index), directory, new ConfigFileOwnership());
             reservations.add(config.access());
             config.writing(() -> config.pathResolver().bindWorld(directory.resolve("world")));
             ConfigSyncRegistry.register(config);

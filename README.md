@@ -96,7 +96,7 @@ side = "BOTH"
 Start with one plain config class. Give each persisted field a default value.
 
 ```java
-@Config(name = "mymod", type = ConfigType.CLIENT) // JSON5, mod-id-scoped path by default
+@Config(name = "mymod", type = ConfigType.CLIENT) // JSON5, config/mymod.json5
 public final class MyModConfig {
     public boolean showHints = true;
     public int hudScale = 2;
@@ -111,7 +111,7 @@ Create one holder during mod initialization and keep it for the life of the mod:
 public final class MyMod implements ModInitializer {
 
     public static final ConfigHolder<MyModConfig> CONFIG = LiteConfig.holder(MyModConfig.class)
-        .modId("mymod")
+        .identifier("mymod")
         .create();
 }
 ```
@@ -128,7 +128,7 @@ public final class MyModConfig {
     
     static {
         CONFIG = LiteConfig.holder(MyModConfig.class)
-            .modId("mymod")
+            .identifier("mymod")
             .create();
     }
 }
@@ -182,7 +182,7 @@ The saved JSON5 file looks like this:
     name = "mymodfile",
     path = "mymoddir1/mymoddir2",
     type = ConfigType.SERVER,
-    modIdDirectory = true,
+    baseDir = "",
     readOnly = false,
     format = ConfigFormat.JSON,
     comment = "MyMod settings.",
@@ -214,6 +214,12 @@ public final class MyModConfig implements ConfigExtension {
 
     @AllowedValues({"mysql", "sqlite"})
     public String database = "sqlite";
+
+    @AllowedValues(value = {"fast", "safe"}, normalize = EntryNormalization.UPPER_CASE)
+    public String mode = "SAFE";
+
+    @AllowedValues(value = {"Custom", "Default"}, normalize = EntryNormalization.NONE, trim = false)
+    public String label = "Custom";
 
     @NotBlank
     @Length(max = 16)
@@ -343,7 +349,7 @@ public final class MyMod implements ModInitializer {
     public static ConfigHolder<MyModConfig> CONFIG = LiteConfig.holder(MyModConfig.class, codecs -> codecs
             .registerCodec(IntRange.class, IntRange.CODEC)
             .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
-        .modId("mymod")
+        .identifier("mymod")
         .onUpdate(state -> System.out.println("HUD scale is now " + state.hudScale))
         .onSave(state -> System.out.println("Saved MyMod config"))
         .create();

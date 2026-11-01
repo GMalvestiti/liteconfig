@@ -3,7 +3,6 @@ package com.gmalvestiti.minecraft.liteconfig.registry;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
 import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
@@ -47,7 +46,7 @@ class RegisteredConfigTest {
     @Test
     void testClientOwnershipUsesPhysicalEnvironmentWithoutGameInstances(@TempDir Path tempDir) {
         Path installation = tempDir.resolve("installation");
-        RegisteredConfig<ClientConfig> registration = create(settings(ClientConfig.class, installation));
+        RegisteredConfig<ClientConfig> registration = create(ClientConfig.class, installation);
         assertEquals(7, registration.state().published().value);
         assertEquals(Platform.isClient(), registration.isActive());
         assertEquals(Platform.isClient(), registration.isLocallyWritable());
@@ -58,8 +57,8 @@ class RegisteredConfigTest {
 
     @Test
     void testWiresEveryCollaborator(@TempDir Path tempDir) {
-        RegisteredConfig<TestFixtures.ConfigWithExtension> registration = create(
-            settings(TestFixtures.ConfigWithExtension.class, tempDir));
+        RegisteredConfig<TestFixtures.ConfigWithExtension> registration =
+            create(TestFixtures.ConfigWithExtension.class, tempDir);
 
         assertSame(TestFixtures.ConfigWithExtension.class, registration.model().type());
         assertEquals("mod", registration.model().scope().modId());
@@ -75,16 +74,14 @@ class RegisteredConfigTest {
 
     @Test
     void testValidatesTheModelBeforeWiring(@TempDir Path tempDir) {
-        ConfigSettings<TestFixtures.ParentWithConfigRef> settings =
-            settings(TestFixtures.ParentWithConfigRef.class, tempDir);
-
-        assertThrows(LiteConfigException.class, () -> create(settings));
+        assertThrows(LiteConfigException.class,
+            () -> create(TestFixtures.ParentWithConfigRef.class, tempDir));
     }
 
     @Test
     void testRunsValidatorsThroughTheAssembledGuard(@TempDir Path tempDir) {
         RegisteredConfig<TestFixtures.SimpleConfig> registration =
-            create(settings(TestFixtures.SimpleConfig.class, tempDir));
+            create(TestFixtures.SimpleConfig.class, tempDir);
 
         assertDoesNotThrow(() -> registration.guard().validate(new TestFixtures.SimpleConfig()));
     }
@@ -96,31 +93,22 @@ class RegisteredConfigTest {
         assertThrows(
             LiteConfigException.class,
             () -> RegisteredConfigs.create(
-                settings(InvalidTransactionalConfig.class, tempDir), ownership));
+                InvalidTransactionalConfig.class, new ConfigScope("mod"), tempDir, ownership));
 
         RegisteredConfig<ValidTransactionalConfig> registration =
-            RegisteredConfigs.create(settings(ValidTransactionalConfig.class, tempDir), ownership);
+            RegisteredConfigs.create(ValidTransactionalConfig.class, new ConfigScope("mod"), tempDir, ownership);
         assertEquals(1, registration.state().published().value);
     }
 
     @Test
     void testBuildingThroughThePublicApiProducesAWorkingHolder(@TempDir Path tempDir) {
         assertNotNull(
-            LiteConfig.holder(TestFixtures.SimpleConfig.class)
-                .modId("mod")
-                .baseDir(tempDir.toString())
+            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+                .identifier("mod")
                 .create());
     }
 
-    private static <T> RegisteredConfig<T> create(ConfigSettings<T> settings) {
-        return RegisteredConfigs.create(settings);
-    }
-
-    private static <T> ConfigSettings<T> settings(Class<T> type, Path tempDir) {
-        return new ConfigSettings<>(
-            type,
-            new ConfigScope("mod"),
-            tempDir.toAbsolutePath().normalize()
-        );
+    private static <T> RegisteredConfig<T> create(Class<T> type, Path tempDir) {
+        return RegisteredConfigs.create(type, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
     }
 }

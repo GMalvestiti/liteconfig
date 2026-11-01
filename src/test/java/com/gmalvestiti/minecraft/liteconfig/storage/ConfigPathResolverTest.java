@@ -58,17 +58,9 @@ class ConfigPathResolverTest {
     static class ClashingSimpleConfig {
     }
 
-    @Config(name = "named", path = "nested", modIdDirectory = false)
-    static class UnscopedConfig {}
-
-    @Config(name = "named", path = "nested", modIdDirectory = false)
-    static class ClashingUnscopedConfig {}
 
     @Config(name = "world", path = "rules", type = ConfigType.WORLD)
     static class WorldConfig {}
-
-    @Config(name = "world", path = "rules", type = ConfigType.WORLD, modIdDirectory = false)
-    static class UnscopedWorldConfig {}
 
     @Config(name = "world", path = "rules")
     static class InstallationWorldNameConfig {}
@@ -82,65 +74,24 @@ class ConfigPathResolverTest {
     }
 
     @Test
-    void testOwnershipAndNamespaceDefaults() {
-        Config declaration = PathConfig.class.getAnnotation(Config.class);
-        assertEquals(ConfigType.SERVER, declaration.type());
-        assertTrue(declaration.modIdDirectory());
+    void testOwnershipDefaults() {
+        assertEquals(ConfigType.SERVER, PathConfig.class.getAnnotation(Config.class).type());
     }
 
     @Test
-    void testScopesPathsByModIdUnlessDisabled(@TempDir Path tempDir) {
+    void testPathsDoNotDependOnTheScope(@TempDir Path tempDir) {
         ConfigFileOwnership ownership = new ConfigFileOwnership();
-        ConfigPathResolver first = resolver(PathConfig.class, tempDir, new ConfigScope("first"), ownership);
-        ConfigPathResolver second = resolver(PathConfig.class, tempDir, new ConfigScope("second"), ownership);
+        ConfigPathResolver resolver = resolver(PathConfig.class, tempDir, new ConfigScope("first"), ownership);
 
-        assertEquals(tempDir.resolve("first").resolve("nested").resolve("named.json5"), first.resolve());
-        assertEquals(tempDir.resolve("second").resolve("nested").resolve("named.json5"), second.resolve());
-        assertEquals(tempDir.resolve("nested").resolve("named.json5"),
-            resolver(UnscopedConfig.class, tempDir, new ConfigScope("first"), ownership).resolve());
-        assertEquals(ConfigError.CONFLICTING_CONFIG_PATH,
-            assertThrows(LiteConfigException.class,
-                () -> resolver(ClashingUnscopedConfig.class, tempDir, new ConfigScope("second"), ownership)
-                    .resolve()).error());
+        assertEquals(tempDir.resolve("nested").resolve("named.json5"), resolver.resolve());
     }
 
     @Test
-    void testRejectsUnsafeModIdDirectoryComponentsEvenWithoutAnActiveWorld(@TempDir Path tempDir) {
-        String[] unsafe = {
-            "", " ", ".", "..", "../other", "..\\other", "first/second", "first\\second",
-            "/absolute", "\\absolute", "C:\\absolute", "C:relative", "\\\\server\\share",
-            "bad\u0000id", "bad\nid", "mod:stream", "mod.", "mod ", "CON", "nul.txt", "COM1", "LPT9"
-        };
-        for (String modId : unsafe) {
-            for (Class<?> configType : new Class<?>[] {PathConfig.class, WorldConfig.class}) {
-                LiteConfigException failure = assertThrows(LiteConfigException.class,
-                    () -> resolver(configType, tempDir, new ConfigScope(modId), new ConfigFileOwnership()),
-                    "unsafe mod id: " + modId);
-                assertEquals(ConfigError.INVALID_CONFIG_PATH, failure.error());
-            }
-        }
-    }
-
-    @Test
-    void testRejectsPathsThatLeaveTheModNamespaceButStayInsideTheBaseDirectory(@TempDir Path tempDir) {
+    void testRejectsPathsThatLeaveTheBaseDirectory(@TempDir Path tempDir) {
         for (Class<?> configType : new Class<?>[] {OtherNamespaceConfig.class, OtherWorldNamespaceConfig.class}) {
             assertEquals(ConfigError.INVALID_CONFIG_PATH,
-                assertThrows(LiteConfigException.class,
-                    () -> resolver(configType, tempDir, new ConfigScope("mymod"), new ConfigFileOwnership()))
-                    .error());
+                assertThrows(LiteConfigException.class, () -> resolver(configType, tempDir)).error());
         }
-    }
-
-    @Test
-    void testAcceptsSafeSingleComponentNamespacesAndSkipsNamespaceValidationWhenDisabled(@TempDir Path tempDir) {
-        for (String modId : new String[] {"mymod", "my-mod", "my_mod", "my.mod"}) {
-            ConfigPathResolver resolver =
-                resolver(PathConfig.class, tempDir, new ConfigScope(modId), new ConfigFileOwnership());
-            assertEquals(tempDir.resolve(modId).resolve("nested").resolve("named.json5"), resolver.resolve());
-        }
-        ConfigPathResolver unscoped =
-            resolver(UnscopedConfig.class, tempDir, new ConfigScope("not/a/directory"), new ConfigFileOwnership());
-        assertEquals(tempDir.resolve("nested").resolve("named.json5"), unscoped.resolve());
     }
 
     @Test
@@ -155,7 +106,7 @@ class ConfigPathResolverTest {
         Path firstWorld = tempDir.resolve("first-world");
         Path secondWorld = tempDir.resolve("second-world");
         resolver.bindWorld(firstWorld);
-        Path firstFile = firstWorld.resolve("liteconfig").resolve(TestFixtures.SCOPE.modId())
+        Path firstFile = firstWorld.resolve("liteconfig")
             .resolve("rules").resolve("world.json5");
         assertEquals(firstFile, resolver.currentPath());
         assertEquals(firstFile, resolver.activePath().orElseThrow());
@@ -172,14 +123,6 @@ class ConfigPathResolverTest {
         assertTrue(resolver.activePath().isEmpty());
         ownership.claim(InstallationWorldNameConfig.class, secondFile, TestFixtures.SCOPE);
         ownership.release(InstallationWorldNameConfig.class, secondFile);
-    }
-
-    @Test
-    void testWorldNamespaceCanBeDisabled(@TempDir Path tempDir) {
-        ConfigPathResolver resolver = resolver(UnscopedWorldConfig.class, tempDir);
-        Path world = tempDir.resolve("world");
-        resolver.bindWorld(world);
-        assertEquals(world.resolve("liteconfig").resolve("rules").resolve("world.json5"), resolver.currentPath());
     }
 
     @Test
@@ -244,10 +187,10 @@ class ConfigPathResolverTest {
         assertThrows(
             LiteConfigException.class,
             () -> ownership.claim(ClashingSimpleConfig.class,
-                tempDir.resolve("mod").resolve("simple.json5"), TestFixtures.SCOPE));
+                tempDir.resolve("simple.json5"), TestFixtures.SCOPE));
 
         other.close();
-        assertEquals(tempDir.resolve(TestFixtures.SCOPE.modId()).resolve("simple.json5"),
+        assertEquals(tempDir.resolve("simple.json5"),
             resolver(ClashingSimpleConfig.class, tempDir, TestFixtures.SCOPE, ownership).resolve());
     }
 
@@ -268,7 +211,7 @@ class ConfigPathResolverTest {
 
         resolver.bindWorld(worldRoot.resolve("folder").resolve(".."));
 
-        Path expected = worldRoot.resolve("liteconfig").resolve(TestFixtures.SCOPE.modId())
+        Path expected = worldRoot.resolve("liteconfig")
             .resolve("rules").resolve("world.json5");
         assertEquals(expected, resolver.currentPath());
         assertFalse(resolver.bindWorld(worldRoot), "equivalent save roots do not rebind");

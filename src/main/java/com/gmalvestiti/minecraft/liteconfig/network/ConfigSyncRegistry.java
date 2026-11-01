@@ -71,8 +71,15 @@ public final class ConfigSyncRegistry {
     }
 
     public static void register(RegisteredConfig<?> config) {
-        if (config.pathResolver().type() == ConfigType.CLIENT
-            || config.model().metadata().synced().isEmpty()) {
+        if (config.model().metadata().synced().isEmpty()) {
+            return;
+        }
+
+        if (config.pathResolver().type() == ConfigType.CLIENT) {
+            config.model().scope().logWarning(
+                "Config %s is CLIENT-owned, so its sync settings are ignored; use ConfigType.SERVER or WORLD to sync"
+                    .formatted(config.model().typeName())
+            );
             return;
         }
 

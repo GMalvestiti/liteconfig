@@ -10,7 +10,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
@@ -78,21 +77,18 @@ class ConfigSyncRegistryTest {
     @Test
     void testFailedSyncRegistrationRollsBackConfigAndPathClaim(@TempDir Path tempDir) {
         Path conflictingRoot = tempDir.resolve("other");
-        LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+            .identifier("mod")
             .create();
 
         assertThrows(
             LiteConfigException.class,
-            () -> LiteConfig.holder(TestFixtures.SyncedConfig.class)
-                .modId("mod")
-                .baseDir(conflictingRoot)
+            () -> TestFixtures.holder(TestFixtures.SyncedConfig.class, conflictingRoot)
+                .identifier("mod")
                 .create());
 
-        LiteConfig.holder(ReplacementConfig.class)
-            .modId("mod")
-            .baseDir(conflictingRoot)
+        TestFixtures.holder(ReplacementConfig.class, conflictingRoot)
+            .identifier("mod")
             .create();
     }
 
@@ -104,18 +100,16 @@ class ConfigSyncRegistryTest {
 
         assertThrows(
             IllegalStateException.class,
-            () -> LiteConfig.holder(TestFixtures.SyncedConfig.class)
-                .modId("mod")
-                .baseDir(tempDir)
+            () -> TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+                .identifier("mod")
                 .create());
 
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
 
         TestSyncPlatform.setManifestScheduler(() -> {
         });
-        LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+            .identifier("mod")
             .create();
         assertTrue(handshake().hashes()
             .containsKey(syncId(TestFixtures.SyncedConfig.class)));
@@ -123,11 +117,9 @@ class ConfigSyncRegistryTest {
 
     @Test
     void testListenerAttachmentFailureRollsBackSyncRegistration(@TempDir Path tempDir) {
-        ConfigSettings<TestFixtures.SyncedConfig> settings = new ConfigSettings<>(
-            TestFixtures.SyncedConfig.class, new ConfigScope("mod"), tempDir);
-
         RegisteredConfig<TestFixtures.SyncedConfig> config = RegisteredConfig.create(
-            settings, new ConfigFileOwnership(), registration ->
+            TestFixtures.SyncedConfig.class, new ConfigScope("mod"), tempDir,
+            new ConfigFileOwnership(), registration ->
                 registration.syncNotifier().setLocalChangeListener(new Object(), () -> {}));
         try {
             assertThrows(IllegalStateException.class, () -> ConfigSyncRegistry.register(config));
@@ -135,7 +127,8 @@ class ConfigSyncRegistryTest {
         } finally {
             ConfigRegistry.release(config);
         }
-        RegisteredConfig<TestFixtures.SyncedConfig> replacement = ConfigRegistry.register(settings);
+        RegisteredConfig<TestFixtures.SyncedConfig> replacement =
+            ConfigRegistry.register(TestFixtures.SyncedConfig.class, new ConfigScope("mod"), tempDir);
         assertTrue(ConfigSyncRegistry.get(replacement.model().syncId()).wraps(replacement));
         ConfigRegistry.release(replacement);
     }
@@ -147,12 +140,11 @@ class ConfigSyncRegistryTest {
 
     @Test
     void testHolderCreationLoadsAndRegistersSyncedConfig(@TempDir Path tempDir) {
-        Path configFile = tempDir.resolve("mod").resolve("synced.json5");
+        Path configFile = tempDir.resolve("synced.json5");
         assertFalse(Files.exists(configFile));
 
-        LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+            .identifier("mod")
             .create();
 
         assertTrue(Files.exists(configFile));
@@ -162,9 +154,8 @@ class ConfigSyncRegistryTest {
 
     @Test
     void testClosingFinalHolderUnregistersSyncedConfig(@TempDir Path tempDir) {
-        ConfigHolder<TestFixtures.SyncedConfig> holder = LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        ConfigHolder<TestFixtures.SyncedConfig> holder = TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+            .identifier("mod")
             .create();
         assertFalse(ServerConfigSync.beginHandshake(true).isEmpty());
 
@@ -179,9 +170,8 @@ class ConfigSyncRegistryTest {
         TestSyncPlatform.setManifestScheduler(
             () -> manifests.add(handshake()));
 
-        LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+            .identifier("mod")
             .create();
 
         assertEquals(1, manifests.size());
@@ -200,9 +190,8 @@ class ConfigSyncRegistryTest {
                 syncId(TestFixtures.SyncedConfig.class),
                 ConfigBytes.of(new byte[ConfigSyncProtocol.HASH_BYTES]))));
 
-        LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod")
-            .baseDir(tempDir)
+        TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+            .identifier("mod")
             .create();
 
         assertEquals(
@@ -311,7 +300,7 @@ class ConfigSyncRegistryTest {
     @Test
     void testReadOnlyAnnotationStillAllowsInitializationAndRemoteSync(@TempDir Path tempDir)
         throws Exception {
-        Path file = tempDir.resolve("mod").resolve("read-only-sync.json5");
+        Path file = tempDir.resolve("read-only-sync.json5");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "{\"value\":4}");
         RegisteredConfig<ReadOnlySyncedConfig> config = create(ReadOnlySyncedConfig.class, tempDir);
@@ -340,7 +329,7 @@ class ConfigSyncRegistryTest {
         ConfigHolder<PartiallySyncedConfig> holder =
             config.access();
         holder.updateAndSave(candidate -> candidate.local = "client");
-        Path configFile = tempDir.resolve("mod").resolve("partial-sync.json5");
+        Path configFile = tempDir.resolve("partial-sync.json5");
         String originalFile = Files.readString(configFile);
         ConfigBytes payload = encodeWith(config, candidate -> candidate.shared = 9);
 
@@ -361,7 +350,7 @@ class ConfigSyncRegistryTest {
             create(RestartSyncedConfig.class, tempDir);
         ConfigHolder<RestartSyncedConfig> holder =
             config.access();
-        Path configFile = tempDir.resolve("mod").resolve("restart-sync.json5");
+        Path configFile = tempDir.resolve("restart-sync.json5");
         String originalFile = Files.readString(configFile);
         List<TranslationKey> disconnects = new ArrayList<>();
         TestSyncPlatform.setDisconnectScheduler(disconnects::add);
@@ -522,7 +511,7 @@ class ConfigSyncRegistryTest {
         assertEquals(ConfigType.SERVER, holder.type());
         assertTrue(holder.isActive());
         Path configFile = holder.path().orElseThrow();
-        assertEquals(tempDir.resolve("mod").resolve("partial-sync.json5"), configFile);
+        assertEquals(tempDir.resolve("partial-sync.json5"), configFile);
         String originalFile = Files.readString(configFile);
         AtomicInteger mutators = new AtomicInteger();
         AtomicInteger loads = new AtomicInteger();
@@ -612,7 +601,7 @@ class ConfigSyncRegistryTest {
         ConfigRegistry.activateWorld(world);
 
         assertTrue(holder.isActive());
-        assertEquals(world.resolve("liteconfig").resolve("mod").resolve("world-sync.json5"),
+        assertEquals(world.resolve("liteconfig").resolve("world-sync.json5"),
             holder.path().orElseThrow());
         assertTrue(handshake().hashes().containsKey(config.model().syncId()));
         assertFalse(ServerConfigSync.payloadsFor(
@@ -641,7 +630,7 @@ class ConfigSyncRegistryTest {
         assertEquals(9, holder.data().value);
         assertFalse(holder.update(candidate -> candidate.value = 3).accepted());
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
-        assertFalse(Files.exists(tempDir.resolve("mod").resolve("world-sync.json5")));
+        assertFalse(Files.exists(tempDir.resolve("world-sync.json5")));
         ClientConfigSync.resetClientConnection();
         assertFalse(holder.isActive());
         assertTrue(holder.path().isEmpty());
@@ -834,7 +823,7 @@ class ConfigSyncRegistryTest {
         assertFalse(first.state().remoteActive());
         assertEquals("hello", second.state().published().greeting);
         assertEquals(0, notifications.get());
-        assertTrue(Files.readString(firstDir.resolve("mod").resolve("network-thread.json5"))
+        assertTrue(Files.readString(firstDir.resolve("network-thread.json5"))
             .contains("1"));
     }
 
@@ -855,7 +844,7 @@ class ConfigSyncRegistryTest {
         assertTrue(apply(first.model().syncId(), prior));
         AtomicInteger notifications = new AtomicInteger();
         holder.onUpdate(ignored -> notifications.incrementAndGet());
-        Path localFile = firstDir.resolve("mod").resolve("restart-sync.json5");
+        Path localFile = firstDir.resolve("restart-sync.json5");
         String beforeFile = Files.readString(localFile);
         ConfigBytes next = encodeWith(first, candidate -> {
             candidate.poolSize = 32;
@@ -1013,7 +1002,7 @@ class ConfigSyncRegistryTest {
         config.holderEvents().addUpdateEvent(ignored -> notifications.incrementAndGet());
         AtomicInteger saves = new AtomicInteger();
         config.holderEvents().addSaveEvent(ignored -> saves.incrementAndGet());
-        Path configFile = tempDir.resolve("mod").resolve("reset-during-save.json5");
+        Path configFile = tempDir.resolve("reset-during-save.json5");
         String originalFile = Files.readString(configFile);
         ConfigBytes payload = encodeWith(config, candidate -> candidate.enabled = false);
 
@@ -1169,7 +1158,7 @@ class ConfigSyncRegistryTest {
             event -> event.endsWith(":" + Thread.currentThread().getName())));
 
         assertEquals(new ThreadValue(7), config.state().published().value);
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("network-thread.json5")).contains("1"));
+        assertTrue(Files.readString(tempDir.resolve("network-thread.json5")).contains("1"));
     }
 
     @Test
@@ -1219,7 +1208,7 @@ class ConfigSyncRegistryTest {
 
         assertEquals(8, config.state().published().poolSize);
         assertEquals(32, config.state().pending().orElseThrow().poolSize);
-        assertTrue(Files.readString(tempDir.resolve("mod").resolve("restart-sync.json5")).contains("\"poolSize\": 32"));
+        assertTrue(Files.readString(tempDir.resolve("restart-sync.json5")).contains("\"poolSize\": 32"));
     }
 
     @Test
@@ -1380,12 +1369,7 @@ class ConfigSyncRegistryTest {
     }
 
     private static <T> RegisteredConfig<T> create(Class<T> type, Path tempDir) {
-        ConfigSettings<T> settings = new ConfigSettings<>(
-            type,
-            new ConfigScope("mod"),
-            tempDir.toAbsolutePath().normalize()
-        );
-        return ConfigRegistry.register(settings);
+        return ConfigRegistry.register(type, new ConfigScope("mod"), tempDir);
     }
 
     @Config(name = "other-sync", sync = SyncMode.ENABLED)

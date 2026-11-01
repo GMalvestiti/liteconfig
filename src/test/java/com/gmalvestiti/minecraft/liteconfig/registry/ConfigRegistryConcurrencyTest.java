@@ -7,7 +7,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
@@ -44,26 +43,21 @@ class ConfigRegistryConcurrencyTest {
         AtomicReference<RegisteredConfig<TestFixtures.SimpleConfig>> unrelated = new AtomicReference<>();
         AtomicReference<Throwable> registrationFailure = new AtomicReference<>();
         AtomicReference<Throwable> unrelatedFailure = new AtomicReference<>();
-
         TestSyncPlatform.setManifestScheduler(() -> {
             if (Thread.currentThread().getName().equals("registry-blocking-manifest-refresh")) {
                 manifestRefreshEntered.countDown();
                 await(finishManifestRefresh);
             }
         });
-
-        Thread registering = start("registry-blocking-manifest-refresh", registrationFailure,
-            () -> blocking.set(ConfigRegistry.register(settings(RegistrationManifestConfig.class, directory))));
+        Thread registering = start("registry-blocking-manifest-refresh", registrationFailure, () -> blocking.set(register(RegistrationManifestConfig.class, directory)));
         Thread unrelatedRegistration = null;
         try {
             await(manifestRefreshEntered);
             unrelatedRegistration = start("registry-unrelated-registration", unrelatedFailure, () -> {
-                unrelated.set(ConfigRegistry.register(settings(TestFixtures.SimpleConfig.class, directory)));
+                unrelated.set(register(TestFixtures.SimpleConfig.class, directory));
                 unrelatedFinished.countDown();
             });
-
-            assertTrue(unrelatedFinished.await(2, TimeUnit.SECONDS),
-                "an unrelated registration must not wait for a manifest refresh");
+            assertTrue(unrelatedFinished.await(2, TimeUnit.SECONDS), "an unrelated registration must not wait for a manifest refresh");
             assertNull(unrelatedFailure.get());
         } finally {
             finishManifestRefresh.countDown();
@@ -72,7 +66,6 @@ class ConfigRegistryConcurrencyTest {
             ConfigRegistry.release(blocking.get());
             ConfigRegistry.release(unrelated.get());
         }
-
         assertNull(registrationFailure.get());
     }
 
@@ -83,20 +76,15 @@ class ConfigRegistryConcurrencyTest {
         CountDownLatch unrelatedFinished = new CountDownLatch(1);
         AtomicReference<Throwable> releaseFailure = new AtomicReference<>();
         AtomicReference<Throwable> unrelatedFailure = new AtomicReference<>();
-        AtomicReference<RegisteredConfig<ReleaseManifestConfig>> blocking =
-            new AtomicReference<>(ConfigRegistry.register(settings(ReleaseManifestConfig.class, directory)));
-        AtomicReference<RegisteredConfig<TestFixtures.SimpleConfig>> unrelated =
-            new AtomicReference<>(ConfigRegistry.register(settings(TestFixtures.SimpleConfig.class, directory)));
-
+        AtomicReference<RegisteredConfig<ReleaseManifestConfig>> blocking = new AtomicReference<>(register(ReleaseManifestConfig.class, directory));
+        AtomicReference<RegisteredConfig<TestFixtures.SimpleConfig>> unrelated = new AtomicReference<>(register(TestFixtures.SimpleConfig.class, directory));
         TestSyncPlatform.setManifestScheduler(() -> {
             if (Thread.currentThread().getName().equals("registry-blocking-release-manifest-refresh")) {
                 manifestRefreshEntered.countDown();
                 await(finishManifestRefresh);
             }
         });
-
-        Thread releasing = start("registry-blocking-release-manifest-refresh", releaseFailure,
-            () -> ConfigRegistry.release(blocking.get()));
+        Thread releasing = start("registry-blocking-release-manifest-refresh", releaseFailure, () -> ConfigRegistry.release(blocking.get()));
         Thread unrelatedRelease = null;
         try {
             await(manifestRefreshEntered);
@@ -104,9 +92,7 @@ class ConfigRegistryConcurrencyTest {
                 ConfigRegistry.release(unrelated.get());
                 unrelatedFinished.countDown();
             });
-
-            assertTrue(unrelatedFinished.await(2, TimeUnit.SECONDS),
-                "an unrelated release must not wait for a manifest refresh");
+            assertTrue(unrelatedFinished.await(2, TimeUnit.SECONDS), "an unrelated release must not wait for a manifest refresh");
             assertNull(unrelatedFailure.get());
         } finally {
             finishManifestRefresh.countDown();
@@ -115,33 +101,29 @@ class ConfigRegistryConcurrencyTest {
             ConfigRegistry.release(blocking.get());
             ConfigRegistry.release(unrelated.get());
         }
-
         assertNull(releaseFailure.get());
     }
 
     @Test
-    void interruptedWaiterStillSharesTheResultAndRetainsItsInterruptFlag(@TempDir Path directory)
-        throws Exception {
+    void interruptedWaiterStillSharesTheResultAndRetainsItsInterruptFlag(@TempDir Path directory) throws Exception {
         BlockingConfig.reset();
         AtomicReference<RegisteredConfig<BlockingConfig>> first = new AtomicReference<>();
         AtomicReference<RegisteredConfig<BlockingConfig>> second = new AtomicReference<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         AtomicBoolean interrupted = new AtomicBoolean();
-        Thread creator = start("registry-creator", failure,
-            () -> first.set(ConfigRegistry.register(settings(BlockingConfig.class, directory))));
+        Thread creator = start("registry-creator", failure, () -> first.set(register(BlockingConfig.class, directory)));
         Thread waiter = null;
         try {
             await(BlockingConfig.loading);
             waiter = start("registry-interrupted-waiter", failure, () -> {
                 Thread.currentThread().interrupt();
-                second.set(ConfigRegistry.register(settings(BlockingConfig.class, directory)));
+                second.set(register(BlockingConfig.class, directory));
                 interrupted.set(Thread.currentThread().isInterrupted());
             });
             awaitWaiting(waiter);
             BlockingConfig.finish.countDown();
             join(creator);
             join(waiter);
-
             assertNull(failure.get());
             assertTrue(interrupted.get());
             assertSame(first.get(), second.get());
@@ -162,25 +144,20 @@ class ConfigRegistryConcurrencyTest {
         BlockingConfig.failure = new IllegalStateException("Load failed");
         AtomicReference<Throwable> firstFailure = new AtomicReference<>();
         AtomicReference<Throwable> secondFailure = new AtomicReference<>();
-        Thread creator = start("registry-failing-creator", firstFailure,
-            () -> ConfigRegistry.register(settings(BlockingConfig.class, directory)));
+        Thread creator = start("registry-failing-creator", firstFailure, () -> register(BlockingConfig.class, directory));
         Thread waiter = null;
         try {
             await(BlockingConfig.loading);
-            waiter = start("registry-failing-waiter", secondFailure,
-                () -> ConfigRegistry.register(settings(BlockingConfig.class, directory)));
+            waiter = start("registry-failing-waiter", secondFailure, () -> register(BlockingConfig.class, directory));
             awaitWaiting(waiter);
             BlockingConfig.finish.countDown();
             join(creator);
             join(waiter);
-
             assertNotNull(firstFailure.get());
             assertSame(firstFailure.get(), secondFailure.get());
             assertEmptyRegistry();
-
             BlockingConfig.failure = null;
-            RegisteredConfig<BlockingConfig> recovered =
-                ConfigRegistry.register(settings(BlockingConfig.class, directory));
+            RegisteredConfig<BlockingConfig> recovered = register(BlockingConfig.class, directory);
             assertEquals(2, BlockingConfig.loads.get());
             ConfigRegistry.release(recovered);
             assertEmptyRegistry();
@@ -192,31 +169,27 @@ class ConfigRegistryConcurrencyTest {
     }
 
     @Test
-    void failedCreationClosesRetainedAccessAndSubscriptionsAndAllowsRetry(@TempDir Path directory)
-        throws Exception {
+    void failedCreationClosesRetainedAccessAndSubscriptionsAndAllowsRetry(@TempDir Path directory) throws Exception {
         ConfigFileOwnership ownership = new ConfigFileOwnership();
         AtomicReference<RegisteredConfig<?>> retained = new AtomicReference<>();
         AtomicReference<ConfigHolder<?>> access = new AtomicReference<>();
         AtomicReference<ConfigSubscription> subscription = new AtomicReference<>();
         AtomicReference<Object> published = new AtomicReference<>();
         IllegalStateException primary = new IllegalStateException("First acquisition failed");
-
-        assertSame(primary, assertThrows(IllegalStateException.class, () -> RegisteredConfig.create(
-            settings(TestFixtures.SimpleConfig.class, directory), ownership, registration -> {
-                retained.set(registration);
-                ConfigHolder<?> holder = registration.access();
-                access.set(holder);
-                published.set(holder.data());
-                subscription.set(holder.onUpdate(config -> fail("failed registration event")));
-                throw primary;
-            })));
-
+        assertSame(primary, assertThrows(IllegalStateException.class, () -> RegisteredConfig.create(TestFixtures.SimpleConfig.class, new ConfigScope("mod"), directory, ownership, registration -> {
+            retained.set(registration);
+            ConfigHolder<?> holder = registration.access();
+            access.set(holder);
+            published.set(holder.data());
+            subscription.set(holder.onUpdate(config -> fail("failed registration event")));
+            throw primary;
+        })));
         assertSame(access.get(), retained.get().access());
-        assertEquals(ConfigError.HOLDER_CLOSED,
-            assertThrows(LiteConfigException.class, access.get()::copy).error());
-        assertEquals(ConfigError.HOLDER_CLOSED,
-            assertThrows(LiteConfigException.class, () -> access.get().update(config -> {})).error());
-        assertSame(ConfigSubscription.NONE, access.get().onUpdate(config -> {}));
+        assertEquals(ConfigError.HOLDER_CLOSED, assertThrows(LiteConfigException.class, access.get()::copy).error());
+        assertEquals(ConfigError.HOLDER_CLOSED, assertThrows(LiteConfigException.class, () -> access.get().update(config -> {
+        })).error());
+        assertSame(ConfigSubscription.NONE, access.get().onUpdate(config -> {
+        }));
         assertSame(published.get(), access.get().data());
         assertNotNull(instanceField(access.get(), "state"), "state");
         assertNull(instanceField(access.get(), "registration"), "registration");
@@ -226,11 +199,9 @@ class ConfigRegistryConcurrencyTest {
         subscription.get().close();
         access.get().close();
         assertEmptyRegistry();
-        assertTrue(((Map<?, ?>) instanceField(ownership, "owners")).isEmpty(),
-            "failed creation must release its file claim");
-
-        RegisteredConfig<TestFixtures.SimpleConfig> retry =
-            RegisteredConfig.create(settings(TestFixtures.SimpleConfig.class, directory), ownership, ignored -> {});
+        assertTrue(((Map<?, ?>) instanceField(ownership, "owners")).isEmpty(), "failed creation must release its file claim");
+        RegisteredConfig<TestFixtures.SimpleConfig> retry = RegisteredConfig.create(TestFixtures.SimpleConfig.class, new ConfigScope("mod"), directory, ownership, ignored -> {
+        });
         try {
             assertNotSame(retained.get(), retry);
             assertNotSame(access.get(), retry.access());
@@ -243,55 +214,26 @@ class ConfigRegistryConcurrencyTest {
     }
 
     @Test
-    void failedAcquisitionDoesNotRunUnrelatedFailingCleanup(@TempDir Path directory) throws Exception {
-        RegisteredConfig<UnscopedSyncedConfig> first =
-            ConfigRegistry.register(settings(UnscopedSyncedConfig.class, directory));
-        IllegalStateException cleanup = new IllegalStateException("Cleanup failed");
-        TestSyncPlatform.setManifestScheduler(() -> {
-            throw cleanup;
-        });
-
-        LiteConfigException primary = assertThrows(LiteConfigException.class,
-            () -> ConfigRegistry.register(new ConfigSettings<>(
-                UnscopedSyncedConfig.class, new ConfigScope("other"), directory)));
-
-        assertEquals(ConfigError.CONFLICTING_CONFIG_SCOPE, primary.error());
-        assertEquals(0, primary.getSuppressed().length);
-        assertFalse(first.isClosed());
-        assertSame(first, ConfigRegistry.register(settings(UnscopedSyncedConfig.class, directory)));
-        TestSyncPlatform.setSyncRecipientsAvailable(false);
-        assertTrue(first.access().update(state -> state.value = 4).accepted());
-        assertSame(cleanup, assertThrows(IllegalStateException.class, () -> ConfigRegistry.release(first)));
-        assertEmptyRegistry();
-    }
-
-    @Test
     void nestedCreationRejectsWaitingForAnUnfinishedConfig(@TempDir Path directory) throws Exception {
         BlockingConfig.reset();
         NestedCreationConfig.directory = directory;
         AtomicReference<RegisteredConfig<BlockingConfig>> pending = new AtomicReference<>();
         AtomicReference<Throwable> creationFailure = new AtomicReference<>();
         AtomicReference<Throwable> nestedFailure = new AtomicReference<>();
-        Thread creator = start("registry-pending-creator", creationFailure,
-            () -> pending.set(ConfigRegistry.register(settings(BlockingConfig.class, directory))));
+        Thread creator = start("registry-pending-creator", creationFailure, () -> pending.set(register(BlockingConfig.class, directory)));
         Thread nestedCreator = null;
         try {
             await(BlockingConfig.loading);
-            nestedCreator = start("registry-nested-creator", nestedFailure,
-                () -> ConfigRegistry.register(settings(NestedCreationConfig.class, directory)));
+            nestedCreator = start("registry-nested-creator", nestedFailure, () -> register(NestedCreationConfig.class, directory));
             join(nestedCreator);
-
             assertInstanceOf(LiteConfigException.class, nestedFailure.get());
-            assertEquals(ConfigError.REENTRANT_CONFIG_REGISTRATION,
-                ((LiteConfigException) nestedFailure.get()).error());
+            assertEquals(ConfigError.REENTRANT_CONFIG_REGISTRATION, ((LiteConfigException) nestedFailure.get()).error());
             assertNull(pending.get(), "nested creation must fail before the other config finishes");
-
             BlockingConfig.finish.countDown();
             join(creator);
             assertNull(creationFailure.get());
             assertNotNull(pending.get());
-            RegisteredConfig<NestedCreationConfig> retry =
-                ConfigRegistry.register(settings(NestedCreationConfig.class, directory));
+            RegisteredConfig<NestedCreationConfig> retry = register(NestedCreationConfig.class, directory);
             ConfigRegistry.release(retry);
         } finally {
             BlockingConfig.finish.countDown();
@@ -304,8 +246,7 @@ class ConfigRegistryConcurrencyTest {
     }
 
     @Test
-    void registrationPublishesTheLatestWorldAfterSyncRegistrationReturns(@TempDir Path directory)
-        throws Exception {
+    void registrationPublishesTheLatestWorldAfterSyncRegistrationReturns(@TempDir Path directory) throws Exception {
         Path firstWorld = directory.resolve("first");
         Path secondWorld = directory.resolve("second");
         writeWorld(firstWorld, 11);
@@ -321,14 +262,12 @@ class ConfigRegistryConcurrencyTest {
                 await(finishSync);
             }
         });
-        Thread creator = start("registry-world-creator", failure, () -> result.set(
-            ConfigRegistry.register(settings(SwitchingWorldConfig.class, directory.resolve("config")))));
+        Thread creator = start("registry-world-creator", failure, () -> result.set(register(SwitchingWorldConfig.class, directory.resolve("config"))));
         try {
             await(syncEntered);
             ConfigRegistry.activateWorld(secondWorld);
             finishSync.countDown();
             join(creator);
-
             assertNull(failure.get());
             assertEquals(22, result.get().state().published().value);
             assertEquals(worldFile(secondWorld), result.get().pathResolver().activePath().orElseThrow());
@@ -348,21 +287,18 @@ class ConfigRegistryConcurrencyTest {
         writeWorld(secondWorld, 22);
         SwitchingWorldConfig.loading = new CountDownLatch(1);
         SwitchingWorldConfig.finish = new CountDownLatch(1);
-        RegisteredConfig<SwitchingWorldConfig> config =
-            ConfigRegistry.register(settings(SwitchingWorldConfig.class, directory.resolve("config")));
+        RegisteredConfig<SwitchingWorldConfig> config = register(SwitchingWorldConfig.class, directory.resolve("config"));
         AtomicReference<Throwable> firstFailure = new AtomicReference<>();
         AtomicReference<Throwable> secondFailure = new AtomicReference<>();
         Thread first = start("registry-first-world", firstFailure, () -> ConfigRegistry.activateWorld(firstWorld));
         Thread second = null;
         try {
             await(SwitchingWorldConfig.loading);
-            second = start("registry-second-world", secondFailure,
-                () -> ConfigRegistry.activateWorld(secondWorld));
+            second = start("registry-second-world", secondFailure, () -> ConfigRegistry.activateWorld(secondWorld));
             awaitCondition(() -> secondWorld.equals(activeWorldRoot()));
             SwitchingWorldConfig.finish.countDown();
             join(first);
             join(second);
-
             assertNotNull(firstFailure.get());
             assertNull(secondFailure.get());
             assertEquals(secondWorld, activeWorldRoot());
@@ -379,8 +315,8 @@ class ConfigRegistryConcurrencyTest {
         }
     }
 
-    private static <T> ConfigSettings<T> settings(Class<T> type, Path directory) {
-        return new ConfigSettings<>(type, new ConfigScope("mod"), directory);
+    private static <T> RegisteredConfig<T> register(Class<T> type, Path directory) {
+        return ConfigRegistry.register(type, new ConfigScope("mod"), directory);
     }
 
     private static Thread start(String name, AtomicReference<Throwable> failure, Runnable work) {
@@ -449,7 +385,7 @@ class ConfigRegistryConcurrencyTest {
     }
 
     private static Path worldFile(Path root) {
-        return root.resolve("liteconfig").resolve("mod").resolve("switching.json5");
+        return root.resolve("liteconfig").resolve("switching.json5");
     }
 
     private static void writeWorld(Path root, int value) throws Exception {
@@ -517,13 +453,12 @@ class ConfigRegistryConcurrencyTest {
 
         @Override
         public void afterLoad() {
-            ConfigRegistry.register(settings(BlockingConfig.class, directory));
+            register(BlockingConfig.class, directory);
         }
     }
 
-    @Config(name = "unscoped-registration", modIdDirectory = false, sync = SyncMode.ENABLED)
+    @Config(name = "unscoped-registration", sync = SyncMode.ENABLED)
     public static class UnscopedSyncedConfig {
         public int value = 1;
     }
-
 }

@@ -10,12 +10,13 @@ import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Objects;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 public final class ConfigPathResolver {
+
+    private static volatile Path configDirOverride;
 
     private final Class<?> configType;
     private final ConfigScope scope;
@@ -51,6 +52,25 @@ public final class ConfigPathResolver {
         this.relativePath = this.baseDirectory.relativize(installationPath);
         this.pendingRestartPath = this.baseDirectory.resolve("liteconfig").resolve("servers")
             .resolve("world").resolve(relativePath);
+    }
+
+    public static Path baseDirectory(Class<?> configType, ConfigScope scope) {
+        Path override = configDirOverride;
+        Path platform = override == null ? Platform.getConfigDir() : override;
+        Config declaration = configType.getAnnotation(Config.class);
+        if (declaration == null || declaration.baseDir().isBlank()) {
+            return platform;
+        }
+
+        try {
+            return platform.resolve(Path.of(declaration.baseDir())).normalize();
+        } catch (InvalidPathException ex) {
+            throw scope.exception(ConfigError.INVALID_CONFIG_PATH, ex, configType.getName(), declaration.baseDir());
+        }
+    }
+
+    public static void useConfigDir(Path directory) {
+        configDirOverride = directory == null ? null : directory.toAbsolutePath().normalize();
     }
 
     public Path baseDirectory() {
@@ -144,52 +164,15 @@ public final class ConfigPathResolver {
     }
 
     private Path pathForConfig(Class<?> configType, Config config, Path base) {
-        Path root = config.modIdDirectory() ? scopedDirectory(configType, base) : base;
         String extension = config.format().extension();
-        Path directory = resolveDirectory(configType, config.path(), root);
+        Path directory = resolveDirectory(configType, config.path(), base);
         Path file = directory.resolve(normalizeFileName(configType, config.name(), extension)).normalize();
 
-        if (!file.startsWith(root)) {
+        if (!file.startsWith(base)) {
             throw invalidPath(configType, config.path());
         }
 
         return file;
-    }
-
-    private Path scopedDirectory(Class<?> configType, Path base) {
-        String modId = scope.modId();
-        Path relative = toPath(modId, () -> invalidPath(configType, modId));
-
-        if (unsafeDirectoryComponent(modId) || relative.isAbsolute() || relative.getRoot() != null
-            || relative.getNameCount() != 1 || modId.equals(".") || modId.equals("..")) {
-            throw invalidPath(configType, modId);
-        }
-
-        Path directory = base.resolve(relative).normalize();
-        if (!base.equals(directory.getParent())) {
-            throw invalidPath(configType, modId);
-        }
-
-        return directory;
-    }
-
-    private boolean unsafeDirectoryComponent(String value) {
-        if (value.isBlank() || containsPathSeparator(value) || value.endsWith(".") || value.endsWith(" ")) {
-            return true;
-        }
-
-        for (int index = 0; index < value.length(); index++) {
-            char character = value.charAt(index);
-            if (character < 32 || "<>:\"|?*".indexOf(character) >= 0) {
-                return true;
-            }
-        }
-
-        String stem = value.split("\\.", 2)[0].toUpperCase(Locale.ROOT);
-        return switch (stem) {
-            case "CON", "PRN", "AUX", "NUL" -> true;
-            default -> stem.matches("(?:COM|LPT)[1-9¹²³]");
-        };
     }
 
     private Path resolveDirectory(Class<?> configType, String declaredPath, Path root) {

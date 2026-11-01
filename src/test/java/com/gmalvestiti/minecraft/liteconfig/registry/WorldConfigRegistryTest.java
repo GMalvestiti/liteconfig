@@ -1,34 +1,61 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.TestSyncPlatform;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.AfterEach;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Files;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.nio.file.Path;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.ArrayList;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.List;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -38,8 +65,8 @@ class WorldConfigRegistryTest {
     void restartSelectionsAreIsolatedAndAppliedAtEachWorldLoad(@TempDir Path directory) throws Exception {
         Path first = directory.resolve("first");
         Path second = directory.resolve("second");
-        try (ConfigHolder<RestartWorld> holder = LiteConfig.holder(RestartWorld.class)
-            .modId("mod").baseDir(directory.resolve("config")).create()) {
+        try (ConfigHolder<RestartWorld> holder = TestFixtures.holder(RestartWorld.class, directory.resolve("config"))
+            .identifier("mod").create()) {
             ConfigRegistry.activateWorld(first);
             assertTrue(holder.updateAndSave(value -> {
                 value.restart = 8;
@@ -137,13 +164,13 @@ class WorldConfigRegistryTest {
         Path firstFile = worldFile(firstWorld);
         Files.createDirectories(firstFile.getParent());
         Files.writeString(firstFile, "{\"value\":11}");
-        RegisteredConfig<WorldConfig> registration = ConfigRegistry.register(settings(WorldConfig.class, installation));
+        RegisteredConfig<WorldConfig> registration = register(WorldConfig.class, installation);
         List<Integer> loads = new ArrayList<>();
         AtomicBoolean holderEventHeldMonitor = new AtomicBoolean();
         WorldConfig.operationMonitor.set(registration.state().operationLock());
 
-        try (ConfigHolder<WorldConfig> holder = LiteConfig.holder(WorldConfig.class)
-            .modId("mod").baseDir(installation).onLoad(config -> {
+        try (ConfigHolder<WorldConfig> holder = TestFixtures.holder(WorldConfig.class, installation)
+            .identifier("mod").onLoad(config -> {
                 loads.add(config.value);
                 holderEventHeldMonitor.compareAndSet(false,
                     Thread.holdsLock(registration.state().operationLock()));
@@ -191,14 +218,14 @@ class WorldConfigRegistryTest {
         Path world = directory.resolve("world");
         ConfigRegistry.activateWorld(world);
         RegisteredConfig<WorldConfig> first =
-            ConfigRegistry.register(settings(WorldConfig.class, directory.resolve("first-installation")));
+            register(WorldConfig.class, directory.resolve("first-installation"));
         RegisteredConfig<WorldConfig> second =
-            ConfigRegistry.register(settings(WorldConfig.class, directory.resolve("second-installation")));
+            register(WorldConfig.class, directory.resolve("second-installation"));
 
         assertSame(first, second);
         assertSame(first.access(), second.access());
-        assertSame(first.access(), LiteConfig.holder(WorldConfig.class)
-            .modId("mod").baseDir(directory.resolve("third-installation")).create());
+        assertSame(first.access(), TestFixtures.holder(WorldConfig.class, directory.resolve("third-installation"))
+            .identifier("mod").create());
         assertTrue(first.isActive());
         assertEquals(ConfigType.WORLD, first.pathResolver().type());
         assertEquals(directory.resolve("first-installation"), first.pathResolver().baseDirectory());
@@ -215,7 +242,7 @@ class WorldConfigRegistryTest {
         Path end = Files.createDirectories(world.resolve("DIM1"));
         Path customDimension = Files.createDirectories(world.resolve("dimensions").resolve("example").resolve("moon"));
         RegisteredConfig<WorldConfig> registration =
-            ConfigRegistry.register(settings(WorldConfig.class, directory.resolve("installation")));
+            register(WorldConfig.class, directory.resolve("installation"));
 
         ConfigRegistry.activateWorld(world);
 
@@ -229,7 +256,7 @@ class WorldConfigRegistryTest {
     @Test
     void testEachWorldStartsFromUnmodifiedDeclaredDefaults(@TempDir Path directory) {
         RegisteredConfig<HookedWorldConfig> registration =
-            ConfigRegistry.register(settings(HookedWorldConfig.class, directory.resolve("installation")));
+            register(HookedWorldConfig.class, directory.resolve("installation"));
         assertEquals(5, registration.state().published().value);
 
         ConfigRegistry.activateWorld(directory.resolve("first"));
@@ -242,9 +269,9 @@ class WorldConfigRegistryTest {
 
     @Test
     void testInactiveWorldDoesNotReserveAnInstallationFile(@TempDir Path directory) {
-        RegisteredConfig<WorldConfig> world = ConfigRegistry.register(settings(WorldConfig.class, directory));
+        RegisteredConfig<WorldConfig> world = register(WorldConfig.class, directory.resolve("installation"));
         assertFalse(world.isActive());
-        assertFalse(Files.exists(directory.resolve("mod")));
+        assertFalse(Files.exists(directory.resolve("installation")));
         assertEquals(5, world.declaredDefaults().value);
         WorldConfig copy = world.declaredDefaults();
         copy.value = 99;
@@ -254,7 +281,7 @@ class WorldConfigRegistryTest {
     @Test
     void testDefectiveWorldLoadPropagatesAndRestoresUntouchedValidatedDefaults(@TempDir Path directory) {
         RegisteredConfig<BrokenWorldHook> registration =
-            ConfigRegistry.register(settings(BrokenWorldHook.class, directory.resolve("installation")));
+            register(BrokenWorldHook.class, directory.resolve("installation"));
         LiteConfigException failure = assertThrows(LiteConfigException.class,
             () -> ConfigRegistry.activateWorld(directory.resolve("world")));
         assertEquals(ConfigError.EXTENSION_HOOK_FAILED, failure.error());
@@ -269,9 +296,9 @@ class WorldConfigRegistryTest {
     @Test
     void testWorldFileCollisionDeactivatesAndReleasesAllClaims(@TempDir Path directory) {
         RegisteredConfig<WorldConfig> first =
-            ConfigRegistry.register(settings(WorldConfig.class, directory.resolve("installation")));
+            register(WorldConfig.class, directory.resolve("installation"));
         RegisteredConfig<ConflictingWorldConfig> second =
-            ConfigRegistry.register(settings(ConflictingWorldConfig.class, directory.resolve("installation")));
+            register(ConflictingWorldConfig.class, directory.resolve("installation"));
         Path world = directory.resolve("world");
 
         assertEquals(ConfigError.CONFLICTING_CONFIG_PATH,
@@ -280,15 +307,15 @@ class WorldConfigRegistryTest {
         assertFalse(second.isActive());
         assertEquals(5, first.state().published().value);
         assertEquals(13, second.state().published().value);
-        assertTrue(ConfigRegistry.register(settings(InstallationConfig.class, world.resolve("liteconfig"))).isActive());
+        assertTrue(register(InstallationConfig.class, world.resolve("liteconfig")).isActive());
     }
 
     @Test
     void testWorldTransitionsDoNotRequestManifestRefresh(@TempDir Path directory) {
         RegisteredConfig<WorldConfig> first =
-            ConfigRegistry.register(settings(WorldConfig.class, directory.resolve("installation")));
+            register(WorldConfig.class, directory.resolve("installation"));
         RegisteredConfig<HookedWorldConfig> second =
-            ConfigRegistry.register(settings(HookedWorldConfig.class, directory.resolve("installation")));
+            register(HookedWorldConfig.class, directory.resolve("installation"));
         List<List<Boolean>> contexts = new ArrayList<>();
         TestSyncPlatform.setManifestScheduler(
             () -> contexts.add(List.of(first.isActive(), second.isActive())));
@@ -312,11 +339,11 @@ class WorldConfigRegistryTest {
         Path installation = directory.resolve("installation");
         Path world = directory.resolve("world");
         RegisteredConfig<WorldConfig> registration =
-            ConfigRegistry.register(settings(WorldConfig.class, installation));
+            register(WorldConfig.class, installation);
         ConfigHolder<WorldConfig> first =
-            LiteConfig.holder(WorldConfig.class).modId("mod").baseDir(installation).create();
+            TestFixtures.holder(WorldConfig.class, installation).identifier("mod").create();
         ConfigHolder<WorldConfig> second =
-            LiteConfig.holder(WorldConfig.class).modId("mod").baseDir(installation).create();
+            TestFixtures.holder(WorldConfig.class, installation).identifier("mod").create();
         List<Integer> loads = new ArrayList<>();
         first.onLoad(loaded -> {
             loads.add(loaded.value);
@@ -325,8 +352,8 @@ class WorldConfigRegistryTest {
             assertEquals(ConfigError.HOLDER_CLOSED,
                 assertThrows(LiteConfigException.class, first::metadata).error());
             assertEquals(ConfigError.CONFLICTING_CONFIG_PATH,
-                assertThrows(LiteConfigException.class, () -> ConfigRegistry.register(
-                    settings(InstallationConfig.class, world.resolve("liteconfig")))).error());
+                assertThrows(LiteConfigException.class, () -> register(
+                    InstallationConfig.class, world.resolve("liteconfig"))).error());
         });
         second.onLoad(loaded -> loads.add(-loaded.value));
 
@@ -336,16 +363,17 @@ class WorldConfigRegistryTest {
         assertTrue(registration.isClosed());
         assertEquals(5, first.data().value);
         RegisteredConfig<InstallationConfig> replacement =
-            ConfigRegistry.register(settings(InstallationConfig.class, world.resolve("liteconfig")));
+            register(InstallationConfig.class, world.resolve("liteconfig"));
         assertTrue(replacement.isActive());
         ConfigRegistry.release(replacement);
     }
 
     private static Path worldFile(Path world) {
-        return world.resolve("liteconfig").resolve("mod").resolve("rules").resolve("world.json5");
+        return world.resolve("liteconfig").resolve("rules").resolve("world.json5");
     }
 
-    private static <T> ConfigSettings<T> settings(Class<T> type, Path installation) {
-        return new ConfigSettings<>(type, new ConfigScope("mod"), installation);
+    private static <T> RegisteredConfig<T> register(Class<T> type, Path installation) {
+        return ConfigRegistry.register(type, new ConfigScope("mod"), installation);
     }
+
 }

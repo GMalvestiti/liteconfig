@@ -5,7 +5,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
@@ -66,20 +65,6 @@ class ConfigRegistryTest {
         assertEquals(42, second.data().value);
     }
 
-    @Test
-    void testIndependentModNamespacesHaveIndependentHolders(@TempDir Path tempDir) {
-        try (ConfigHolder<TestFixtures.SimpleConfig> first =
-                 LiteConfig.holder(TestFixtures.SimpleConfig.class)
-                     .modId("first").baseDir(tempDir).create();
-             ConfigHolder<TestFixtures.SimpleConfig> second =
-                 LiteConfig.holder(TestFixtures.SimpleConfig.class)
-                     .modId("second").baseDir(tempDir).create()) {
-            assertNotSame(first, second);
-            first.update(state -> state.value = 7);
-            assertEquals(1, second.data().value);
-        }
-    }
-
     @Config(name = "concurrent-registration")
     public static class ConcurrentRegistrationConfig implements ConfigExtension {
         static final AtomicInteger loads = new AtomicInteger();
@@ -113,8 +98,8 @@ class ConfigRegistryTest {
         CountDownLatch secondStarted = new CountDownLatch(1);
         Thread firstThread = new Thread(() -> {
             try {
-                first.set(LiteConfig.holder(ConcurrentRegistrationConfig.class)
-                    .modId("mod").baseDir(tempDir).create());
+                first.set(TestFixtures.holder(ConcurrentRegistrationConfig.class, tempDir)
+                    .identifier("mod").create());
             } catch (Throwable caught) {
                 failure.compareAndSet(null, caught);
             }
@@ -122,8 +107,8 @@ class ConfigRegistryTest {
         Thread secondThread = new Thread(() -> {
             secondStarted.countDown();
             try {
-                second.set(LiteConfig.holder(ConcurrentRegistrationConfig.class)
-                    .modId("mod").baseDir(tempDir).create());
+                second.set(TestFixtures.holder(ConcurrentRegistrationConfig.class, tempDir)
+                    .identifier("mod").create());
             } catch (Throwable caught) {
                 failure.compareAndSet(null, caught);
             }
@@ -200,7 +185,7 @@ class ConfigRegistryTest {
         assertTrue(((Map<?, ?>) field(ConfigRegistry.class, null, "REGISTRATIONS")).isEmpty());
         Object ownership = field(ConfigRegistry.class, null, "OWNERSHIP");
         assertTrue(((Map<?, ?>) field(ownership.getClass(), ownership, "owners")).isEmpty());
-        assertTrue(Files.exists(tempDir.resolve("mod").resolve("simple.json5")));
+        assertTrue(Files.exists(tempDir.resolve("simple.json5")));
         try (ConfigHolder<TestFixtures.SimpleConfig> reopened = holder(tempDir)) {
             assertEquals(17, reopened.data().value);
         }
@@ -209,8 +194,8 @@ class ConfigRegistryTest {
     @Test
     void testReleaseFailureStillDropsHolderAndFileOwnership(@TempDir Path tempDir) throws Exception {
         RuntimeException raised = new IllegalStateException("manifest refresh failed");
-        ConfigHolder<TestFixtures.SyncedConfig> holder = LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod").baseDir(tempDir).create();
+        ConfigHolder<TestFixtures.SyncedConfig> holder = TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+            .identifier("mod").create();
         TestFixtures.SyncedConfig published = holder.data();
         TestSyncPlatform.setManifestScheduler(() -> { throw raised; });
 
@@ -221,8 +206,8 @@ class ConfigRegistryTest {
         assertSame(published, holder.data());
 
         TestSyncPlatform.setManifestScheduler(() -> {});
-        try (ConfigHolder<ReplacementConfig> replacement = LiteConfig.holder(ReplacementConfig.class)
-            .modId("mod").baseDir(tempDir).create()) {
+        try (ConfigHolder<ReplacementConfig> replacement = TestFixtures.holder(ReplacementConfig.class, tempDir)
+            .identifier("mod").create()) {
             assertEquals(1, replacement.data().value);
         }
     }
@@ -231,8 +216,8 @@ class ConfigRegistryTest {
     void testFinalCloseReleasesImmediatelyOnTheCallingGameThread(@TempDir Path tempDir) throws Exception {
         Thread gameThread = Thread.currentThread();
         AtomicInteger releases = new AtomicInteger();
-        ConfigHolder<TestFixtures.SyncedConfig> holder = LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod").baseDir(tempDir).create();
+        ConfigHolder<TestFixtures.SyncedConfig> holder = TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+            .identifier("mod").create();
         TestSyncPlatform.setManifestScheduler(() -> {
             assertSame(gameThread, Thread.currentThread());
             releases.incrementAndGet();
@@ -260,56 +245,22 @@ class ConfigRegistryTest {
     }
 
     @Test
-    void testRejectsASecondScopeForTheSameRegistration(@TempDir Path tempDir) {
-        ConfigRegistry.register(settings(UnscopedConfig.class, "first", tempDir));
-
-        LiteConfigException failure = assertThrows(
-            LiteConfigException.class,
-            () -> ConfigRegistry.register(
-                settings(UnscopedConfig.class, "second", tempDir))
-        );
-
-        assertEquals(ConfigError.CONFLICTING_CONFIG_SCOPE, failure.error());
-    }
-
-    @Config(name = "unscoped", modIdDirectory = false)
-    static class UnscopedConfig {
-        public int value = 1;
-    }
-
-    @Test
-    void testScopedRegistrationsAllowOneClassToBelongToDifferentMods(@TempDir Path tempDir) {
-        RegisteredConfig<TestFixtures.SimpleConfig> first =
-            ConfigRegistry.register(settings(TestFixtures.SimpleConfig.class, "first", tempDir));
-        RegisteredConfig<TestFixtures.SimpleConfig> second =
-            ConfigRegistry.register(settings(TestFixtures.SimpleConfig.class, "second", tempDir));
-
-        TestFixtures.SimpleConfig changed = new TestFixtures.SimpleConfig();
-        changed.value = 7;
-        first.state().writing(() -> first.state().replace(changed));
-        assertEquals(7, first.state().published().value);
-        assertEquals(1, second.state().published().value);
-        assertTrue(Files.exists(tempDir.resolve("first").resolve("simple.json5")));
-        assertTrue(Files.exists(tempDir.resolve("second").resolve("simple.json5")));
-    }
-
-    @Test
     void testLoadHookCanRegisterAnotherConfig(@TempDir Path tempDir) {
-        InitializingConfig.onLoad = () -> assertNotNull(ConfigRegistry.register(
-            settings(TestFixtures.SimpleConfig.class, "mod", tempDir)));
+        InitializingConfig.onLoad = () -> assertNotNull(register(
+            TestFixtures.SimpleConfig.class, "mod", tempDir));
         RegisteredConfig<InitializingConfig> registration =
-            ConfigRegistry.register(settings(InitializingConfig.class, "mod", tempDir));
+            register(InitializingConfig.class, "mod", tempDir);
 
         assertNotNull(registration);
     }
 
     @Test
     void testRejectsRecursiveRegistrationOfTheSameConfig(@TempDir Path tempDir) {
-        InitializingConfig.onLoad = () -> ConfigRegistry.register(
-            settings(InitializingConfig.class, "mod", tempDir));
+        InitializingConfig.onLoad = () -> register(
+            InitializingConfig.class, "mod", tempDir);
         LiteConfigException failure = assertThrows(
             LiteConfigException.class,
-            () -> ConfigRegistry.register(settings(InitializingConfig.class, "mod", tempDir))
+            () -> register(InitializingConfig.class, "mod", tempDir)
         );
 
         assertEquals(ConfigError.REENTRANT_CONFIG_REGISTRATION, failure.error());
@@ -318,30 +269,25 @@ class ConfigRegistryTest {
     @Test
     void testLoadHookCanAcquireAnInitializedConfig(@TempDir Path tempDir) {
         RegisteredConfig<TestFixtures.SimpleConfig> existing =
-            ConfigRegistry.register(settings(TestFixtures.SimpleConfig.class, "mod", tempDir));
+            register(TestFixtures.SimpleConfig.class, "mod", tempDir);
 
         InitializingConfig.onLoad = () -> assertSame(existing,
-            ConfigRegistry.register(settings(TestFixtures.SimpleConfig.class, "mod", tempDir)));
+            register(TestFixtures.SimpleConfig.class, "mod", tempDir));
         RegisteredConfig<InitializingConfig> created =
-            ConfigRegistry.register(settings(InitializingConfig.class, "mod", tempDir));
+            register(InitializingConfig.class, "mod", tempDir);
 
         ConfigRegistry.release(created);
         ConfigRegistry.release(existing);
     }
 
     private static ConfigHolder<TestFixtures.SimpleConfig> holder(Path baseDirectory) {
-        return LiteConfig.holder(TestFixtures.SimpleConfig.class)
-            .modId("mod")
-            .baseDir(baseDirectory)
+        return TestFixtures.holder(TestFixtures.SimpleConfig.class, baseDirectory)
+            .identifier("mod")
             .create();
     }
 
-    private static <T> ConfigSettings<T> settings(
-        Class<T> type,
-        String modId,
-        Path baseDirectory
-    ) {
-        return new ConfigSettings<>(type, new ConfigScope(modId), baseDirectory);
+    private static <T> RegisteredConfig<T> register(Class<T> type, String identifier, Path baseDirectory) {
+        return ConfigRegistry.register(type, new ConfigScope(identifier), baseDirectory);
     }
 
     @Config(name = "initializing", readFailurePolicy = FailurePolicy.STRICT)

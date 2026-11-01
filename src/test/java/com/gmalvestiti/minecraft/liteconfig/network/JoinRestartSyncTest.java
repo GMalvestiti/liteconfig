@@ -6,7 +6,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncHandshakeS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
@@ -282,7 +281,7 @@ class JoinRestartSyncTest {
     }
 
     private static <T> RegisteredConfig<T> create(Class<T> type, Path directory) {
-        return ConfigRegistry.register(new ConfigSettings<>(type, new ConfigScope("mod"), directory));
+        return ConfigRegistry.register(type, new ConfigScope("mod"), directory);
     }
 
     private static <T> ConfigBytes encode(RegisteredConfig<T> config, Consumer<T> change) {

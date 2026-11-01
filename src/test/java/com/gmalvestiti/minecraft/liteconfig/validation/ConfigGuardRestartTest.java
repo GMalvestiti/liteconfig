@@ -56,8 +56,8 @@ class ConfigGuardRestartTest {
 
     @Test
     void testStillAcceptsTheValueTheFileSupplies(@TempDir Path tempDir) throws IOException {
-        Files.createDirectories(tempDir.resolve("mod"));
-        Files.writeString(tempDir.resolve("mod").resolve("entries.json5"), "{\"worldPreset\": \"flat\"}");
+        Files.createDirectories(tempDir);
+        Files.writeString(tempDir.resolve("entries.json5"), "{\"worldPreset\": \"flat\"}");
 
         ConfigHolder<TestFixtures.EntryConfig> holder = holder(tempDir);
 
@@ -68,9 +68,8 @@ class ConfigGuardRestartTest {
     @Test
     void testStagesRestartOnlyChangesUnderAStrictPolicy(@TempDir Path tempDir) {
         ConfigHolder<TestFixtures.StrictEntryConfig> holder =
-            LiteConfig.holder(TestFixtures.StrictEntryConfig.class)
-                .modId("mod")
-                .baseDir(tempDir.toString())
+            TestFixtures.holder(TestFixtures.StrictEntryConfig.class, tempDir)
+                .identifier("mod")
                 .create();
 
         assertTrue(holder.update(config -> config.worldPreset = "flat").accepted());
@@ -94,9 +93,8 @@ class ConfigGuardRestartTest {
     }
 
     private static ConfigHolder<TestFixtures.EntryConfig> holder(Path tempDir) {
-        return LiteConfig.holder(TestFixtures.EntryConfig.class)
-            .modId("mod")
-            .baseDir(tempDir.toString())
+        return TestFixtures.holder(TestFixtures.EntryConfig.class, tempDir)
+            .identifier("mod")
             .create();
     }
 

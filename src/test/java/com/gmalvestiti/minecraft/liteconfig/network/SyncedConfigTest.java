@@ -9,12 +9,12 @@ import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigRegistry;
+import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
@@ -290,8 +290,8 @@ class SyncedConfigTest {
 
 
         RegisteredConfig<ListenerSyncedConfig> target =
-            ConfigRegistry.register(new ConfigSettings<>(
-                ListenerSyncedConfig.class, new ConfigScope("mod"), tempDir.resolve("target")));
+            ConfigRegistry.register(
+                ListenerSyncedConfig.class, new ConfigScope("mod"), tempDir.resolve("target"));
 
         ListenerSyncedConfig candidate = source.state().copyOfCanonical();
         candidate.shared = 8;
@@ -312,7 +312,7 @@ class SyncedConfigTest {
         assertNull(result.disconnectReason());
 
         assertEquals(List.of(Thread.currentThread().getName()), ListenerSyncedConfig.THREADS);
-        assertTrue(Files.readString(tempDir.resolve("target").resolve("mod").resolve("listener-sync.json5"))
+        assertTrue(Files.readString(tempDir.resolve("target").resolve("listener-sync.json5"))
             .contains("\"shared\": 1"));
     }
 
@@ -323,8 +323,8 @@ class SyncedConfigTest {
         RegisteredConfig<ListenerSyncedConfig> source =
             create(ListenerSyncedConfig.class, tempDir.resolve("source"));
         RegisteredConfig<ListenerSyncedConfig> target =
-            ConfigRegistry.register(new ConfigSettings<>(
-                ListenerSyncedConfig.class, new ConfigScope("mod"), tempDir.resolve("target")));
+            ConfigRegistry.register(
+                ListenerSyncedConfig.class, new ConfigScope("mod"), tempDir.resolve("target"));
 
         ListenerSyncedConfig candidate = source.state().copyOfCanonical();
         candidate.shared = 7;
@@ -641,9 +641,8 @@ class SyncedConfigTest {
 
         Path clientDir = tempDir.resolve("client");
 
-        ConfigHolder<PartiallySyncedConfig> client = LiteConfig.holder(PartiallySyncedConfig.class)
-            .modId("mod")
-            .baseDir(clientDir.toString())
+        ConfigHolder<PartiallySyncedConfig> client = TestFixtures.holder(PartiallySyncedConfig.class, clientDir)
+            .identifier("mod")
             .create();
 
         client.updateAndSave(config -> config.private_ = "chosen by the player");
@@ -670,7 +669,7 @@ class SyncedConfigTest {
 
         assertEquals(localShared + 7, client.data().shared);
 
-        String written = Files.readString(clientDir.resolve("mod").resolve("partial-sync.json5"));
+        String written = Files.readString(clientDir.resolve("partial-sync.json5"));
 
         assertTrue(written.contains("chosen by the player"));
         assertTrue(
@@ -698,12 +697,7 @@ class SyncedConfigTest {
     }
 
     private static <T> RegisteredConfig<T> create(Class<T> type, Path tempDir) {
-        ConfigSettings<T> settings = new ConfigSettings<>(
-            type,
-            new ConfigScope("mod"),
-            tempDir.toAbsolutePath().normalize()
-        );
-        return RegisteredConfigs.create(settings);
+        return RegisteredConfigs.create(type, new ConfigScope("mod"), tempDir, new ConfigFileOwnership());
     }
 
     private static void registerCustomWireCodec() {

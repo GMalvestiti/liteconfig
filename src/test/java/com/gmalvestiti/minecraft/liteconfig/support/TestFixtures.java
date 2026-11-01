@@ -1,6 +1,8 @@
 package com.gmalvestiti.minecraft.liteconfig.support;
 
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigBuilder;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigFormat;
+import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
@@ -31,6 +33,12 @@ import java.util.function.Consumer;
 public final class TestFixtures {
 
     public static final ConfigScope SCOPE = new ConfigScope("mod");
+
+    /** Starts a holder whose config files resolve under {@code dir}. */
+    public static <T> ConfigBuilder<T> holder(Class<T> type, Path dir) {
+        ConfigPathResolver.useConfigDir(dir);
+        return LiteConfig.holder(type);
+    }
 
     private TestFixtures() {
     }

@@ -7,10 +7,10 @@ import com.gmalvestiti.minecraft.liteconfig.api.annotations.AllowedValues;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Pattern;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
 import com.gmalvestiti.minecraft.liteconfig.api.metadata.ConfigProperty;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
+import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
 import org.junit.jupiter.api.Test;
@@ -165,8 +165,8 @@ class SyncExclusionTest {
     }
 
     private static <T> RegisteredConfig<T> create(Class<T> type, Path directory) {
-        return RegisteredConfigs.create(new ConfigSettings<>(
-            type, new ConfigScope("sync-exclusion"), directory.toAbsolutePath().normalize()));
+        return RegisteredConfigs.create(
+            type, new ConfigScope("sync-exclusion"), directory.toAbsolutePath().normalize(), new ConfigFileOwnership());
     }
 
     @Config(name = "inherited-exclusion", sync = SyncMode.ENABLED)

@@ -1,6 +1,5 @@
 package com.gmalvestiti.minecraft.liteconfig.holder;
 
-import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
 import com.gmalvestiti.minecraft.liteconfig.api.UpdateResult;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
@@ -19,7 +18,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -31,8 +29,8 @@ class ReadOnlyConfigHolderTest {
 
     @Test
     void testLoadsOnceWhileBuilding(@TempDir Path tempDir) throws Exception {
-        Files.createDirectories(tempDir.resolve("mod"));
-        Files.writeString(tempDir.resolve("mod").resolve("with-extension.json5"), "{\"value\":4}");
+        Files.createDirectories(tempDir);
+        Files.writeString(tempDir.resolve("with-extension.json5"), "{\"value\":4}");
 
         ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder = holder(tempDir);
 
@@ -49,8 +47,8 @@ class ReadOnlyConfigHolderTest {
 
     @Test
     void testFallsBackAndBacksUpMalformedDataDuringInitialLoad(@TempDir Path tempDir) throws Exception {
-        Files.createDirectories(tempDir.resolve("mod"));
-        Path file = tempDir.resolve("mod").resolve("with-extension.json5");
+        Files.createDirectories(tempDir);
+        Path file = tempDir.resolve("with-extension.json5");
         Files.writeString(file, "{");
 
         ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder = holder(tempDir);
@@ -58,30 +56,30 @@ class ReadOnlyConfigHolderTest {
         assertEquals(1, holder.data().value);
         assertTrue(Files.readString(file).contains("\"value\": 1"),
             "the restored defaults must be persisted, not just held in memory");
-        try (var entries = Files.list(tempDir.resolve("mod"))) {
+        try (var entries = Files.list(tempDir)) {
             assertEquals(1, entries.filter(p -> p.getFileName().toString().contains(".corrupt-")).count());
         }
     }
 
     @Test
     void testThrowsWithoutBackingUpMalformedDataDuringInitialStrictLoad(@TempDir Path tempDir) throws Exception {
-        Files.createDirectories(tempDir.resolve("mod"));
-        Path file = tempDir.resolve("mod").resolve("strict-with-extension.json5");
+        Files.createDirectories(tempDir);
+        Path file = tempDir.resolve("strict-with-extension.json5");
         Files.writeString(file, "{");
 
         LiteConfigException failure = assertThrows(LiteConfigException.class, () -> strictHolder(tempDir));
 
         assertEquals(ConfigError.MALFORMED_CONFIG_DATA, failure.error());
         assertTrue(Files.exists(file));
-        try (var entries = Files.list(tempDir.resolve("mod"))) {
+        try (var entries = Files.list(tempDir)) {
             assertEquals(0, entries.filter(p -> p.getFileName().toString().contains(".corrupt-")).count());
         }
     }
 
     @Test
     void testRestoresDefaultsWhenTheLoadedFileFailsValidation(@TempDir Path tempDir) throws Exception {
-        Files.createDirectories(tempDir.resolve("mod"));
-        Path file = tempDir.resolve("mod").resolve("with-extension.json5");
+        Files.createDirectories(tempDir);
+        Path file = tempDir.resolve("with-extension.json5");
         Files.writeString(file, "{\"value\":-5}");
 
         ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder = holder(tempDir);
@@ -89,7 +87,7 @@ class ReadOnlyConfigHolderTest {
         assertEquals(1, holder.data().value, "an invalid file must not become the published state");
         assertTrue(Files.readString(file).contains("\"value\": 1"),
             "the restored defaults must be persisted, not just held in memory");
-        try (var entries = Files.list(tempDir.resolve("mod"))) {
+        try (var entries = Files.list(tempDir)) {
             assertEquals(1, entries.filter(p -> p.getFileName().toString().contains(".corrupt-")).count(),
                 "the rejected file must be kept aside so the user can recover their values");
         }
@@ -97,13 +95,11 @@ class ReadOnlyConfigHolderTest {
 
     @Test
     void testPropagatesDefectsFromTheInitialLoadEvenUnderFallback(@TempDir Path tempDir) throws Exception {
-        Files.createDirectories(tempDir.resolve("mod"));
-        Files.writeString(tempDir.resolve("mod").resolve("throwing-validator.json5"), "{\"value\":-1}");
+        Files.createDirectories(tempDir);
+        Files.writeString(tempDir.resolve("throwing-validator.json5"), "{\"value\":-1}");
 
-        LiteConfigException failure = assertThrows(LiteConfigException.class, () -> LiteConfig
-            .holder(TestFixtures.ReadOnlyThrowingValidatorConfig.class)
-            .modId("mod")
-            .baseDir(tempDir.toString())
+        LiteConfigException failure = assertThrows(LiteConfigException.class, () -> TestFixtures.holder(TestFixtures.ReadOnlyThrowingValidatorConfig.class, tempDir)
+            .identifier("mod")
             .create());
 
         assertEquals(ConfigError.VALIDATOR_FAILED, failure.error(),
@@ -146,10 +142,8 @@ class ReadOnlyConfigHolderTest {
 
     @Test
     void testSkipsMutatingOperationsUnderFallbackPolicies(@TempDir Path tempDir) {
-        ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder = LiteConfig
-            .holder(TestFixtures.ReadOnlyConfigWithExtension.class)
-            .modId("mod")
-            .baseDir(tempDir.toString())
+        ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder = TestFixtures.holder(TestFixtures.ReadOnlyConfigWithExtension.class, tempDir)
+            .identifier("mod")
             .create();
 
         holder.load();
@@ -172,20 +166,18 @@ class ReadOnlyConfigHolderTest {
 
         holder.save();
 
-        assertTrue(Files.exists(tempDir.resolve("mod").resolve("with-extension.json5")));
+        assertTrue(Files.exists(tempDir.resolve("with-extension.json5")));
     }
 
     private static ConfigHolder<TestFixtures.StrictReadOnlyConfigWithExtension> strictHolder(Path tempDir) {
-        return LiteConfig.holder(TestFixtures.StrictReadOnlyConfigWithExtension.class)
-            .modId("mod")
-            .baseDir(tempDir.toString())
+        return TestFixtures.holder(TestFixtures.StrictReadOnlyConfigWithExtension.class, tempDir)
+            .identifier("mod")
             .create();
     }
 
     private static ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> holder(Path tempDir) {
-        return LiteConfig.holder(TestFixtures.ReadOnlyConfigWithExtension.class)
-            .modId("mod")
-            .baseDir(tempDir.toString())
+        return TestFixtures.holder(TestFixtures.ReadOnlyConfigWithExtension.class, tempDir)
+            .identifier("mod")
             .create();
     }
 }

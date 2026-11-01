@@ -5,7 +5,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.StateCloner;
 import com.gmalvestiti.minecraft.liteconfig.context.ConfigModel;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.engine.ConfigEngine;
 import com.gmalvestiti.minecraft.liteconfig.engine.ConfigEventNotifier;
 import com.gmalvestiti.minecraft.liteconfig.engine.ConfigSyncNotifier;
@@ -220,24 +219,30 @@ public final class RegisteredConfig<T> {
     }
 
     public static <T> RegisteredConfig<T> create(
-        ConfigSettings<T> settings,
+        Class<T> type,
+        ConfigScope scope,
+        Path baseDirectory,
         ConfigFileOwnership ownership,
         Consumer<? super RegisteredConfig<T>> afterCreation
     ) {
-        Objects.requireNonNull(settings, "settings");
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(scope, "scope");
+        Path normalizedBaseDirectory = Objects.requireNonNull(baseDirectory, "baseDirectory")
+            .toAbsolutePath()
+            .normalize();
         Objects.requireNonNull(afterCreation, "afterCreation");
 
-        Config declaration = settings.type().getAnnotation(Config.class);
+        Config declaration = type.getAnnotation(Config.class);
         if (declaration == null) {
-            throw settings.scope().exception(ConfigError.MISSING_CONFIG_MARKER, settings.type().getName());
+            throw scope.exception(ConfigError.MISSING_CONFIG_MARKER, type.getName());
         }
 
-        ConfigModel<T> model = ConfigModel.of(settings.type(), settings.scope());
+        ConfigModel<T> model = ConfigModel.of(type, scope);
         StateCloner<T> stateCloner = stateClonerOf(declaration, model.scope());
 
         ConfigPathResolver pathResolver = new ConfigPathResolver(
             model.type(),
-            settings.baseDirectory(),
+            normalizedBaseDirectory,
             model.scope(),
             ownership);
 

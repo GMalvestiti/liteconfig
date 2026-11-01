@@ -16,20 +16,20 @@ import java.util.function.Consumer;
  * lifetime of your mod. File access begins only when the builder creates a holder.
  *
  * <pre>{@code
- * @Config(name = "mymod")                      // -> config/mymod/mymod.json5
+ * @Config(name = "mymod")                      // -> config/mymod.json5
  * public final class MyModConfig {
  *     public boolean showHints = true;
  * }
  *
  * ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class)
- *     .modId("mymod")
+ *     .identifier("mymod")
  *     .create();                               // creates the file and loads it
  *
  * boolean hints = config.data().showHints;
  * }</pre>
  *
- * <p>Only {@link ConfigBuilder#modId(String)} is required. The platform config directory and
- * mutable access are builder defaults; file format, failure policies, and state cloning are
+ * <p>{@link ConfigBuilder#identifier(String)} is optional and only labels messages. Mutable access
+ * is a builder default; file format, failure policies, and state cloning are
  * declared by {@link Config}. See {@link ConfigBuilder} for holder options and {@link Config}
  * for how the file path is resolved.
  *
@@ -52,7 +52,7 @@ public final class LiteConfig {
      *
      * <pre>{@code
      * ConfigHolder<ModConfigs> configs = LiteConfig.holder(ModConfigs.class)
-     *     .modId("mymod")
+     *     .identifier("mymod")
      *     .create();
      * }</pre>
      *
@@ -72,7 +72,7 @@ public final class LiteConfig {
      * ConfigHolder<ModConfigs> configs = LiteConfig.holder(ModConfigs.class, codecs -> codecs
      *     .registerCodec(IntRange.class, IntRange.CODEC)
      *     .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
-     *     .modId("mymod")
+     *     .identifier("mymod")
      *     .create();
      * }</pre>
      *

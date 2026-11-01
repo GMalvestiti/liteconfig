@@ -8,7 +8,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncHandshakeS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
@@ -52,7 +51,7 @@ class HashFirstSyncTest {
         throws Exception {
         RegisteredConfig<Rules> config = create(Rules.class, directory);
         ConfigHolder<Rules> holder = config.access();
-        Path file = directory.resolve("mod").resolve("hash-rules.json5");
+        Path file = directory.resolve("hash-rules.json5");
         String before = Files.readString(file);
         AtomicInteger events = new AtomicInteger();
         holder.onUpdate(value -> events.incrementAndGet());
@@ -74,7 +73,7 @@ class HashFirstSyncTest {
         throws Exception {
         RegisteredConfig<Rules> config = create(Rules.class, directory);
         ConfigBytes remote = encode(config, value -> value.shared = 9);
-        Path file = directory.resolve("mod").resolve("hash-rules.json5");
+        Path file = directory.resolve("hash-rules.json5");
         String localFile = Files.readString(file);
         ClientSyncResult first = ClientConfigSync.receivePayload(
             new ConfigSyncS2CPacket(0, true, true, Map.of(config.model().syncId(), remote)));
@@ -176,7 +175,7 @@ class HashFirstSyncTest {
     }
 
     private static <T> RegisteredConfig<T> create(Class<T> type, Path directory) {
-        return ConfigRegistry.register(new ConfigSettings<>(type, new ConfigScope("mod"), directory));
+        return ConfigRegistry.register(type, new ConfigScope("mod"), directory);
     }
 
     @Test

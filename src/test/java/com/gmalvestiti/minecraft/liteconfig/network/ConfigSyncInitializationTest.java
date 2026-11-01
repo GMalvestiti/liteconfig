@@ -64,10 +64,10 @@ class ConfigSyncInitializationTest {
 
     @Test
     void initializingExistingClientAndInactiveWorldHoldersDoesNotAdvertiseThem(@TempDir Path tempDir) {
-        ConfigHolder<ClientConfig> client = LiteConfig.holder(ClientConfig.class)
-            .modId("mod").baseDir(tempDir).create();
-        ConfigHolder<WorldConfig> world = LiteConfig.holder(WorldConfig.class)
-            .modId("mod").baseDir(tempDir).create();
+        ConfigHolder<ClientConfig> client = TestFixtures.holder(ClientConfig.class, tempDir)
+            .identifier("mod").create();
+        ConfigHolder<WorldConfig> world = TestFixtures.holder(WorldConfig.class, tempDir)
+            .identifier("mod").create();
 
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
         assertTrue(world.path().isEmpty());
@@ -83,9 +83,8 @@ class ConfigSyncInitializationTest {
     }
 
     private static ConfigHolder<TestFixtures.SyncedConfig> holder(Path baseDir) {
-        return LiteConfig.holder(TestFixtures.SyncedConfig.class)
-            .modId("mod")
-            .baseDir(baseDir)
+        return TestFixtures.holder(TestFixtures.SyncedConfig.class, baseDir)
+            .identifier("mod")
             .create();
     }
 

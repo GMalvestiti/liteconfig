@@ -34,7 +34,6 @@ public final class DeclaredConfig {
     private final ConfigType type;
     private final RestartSyncPolicy restartSyncPolicy;
     private final boolean readOnly;
-    private final boolean modIdDirectory;
     private final List<Property> properties;
     private final Map<String, Property> byKey;
     private final List<KeyProblem> keyProblems;
@@ -48,7 +47,6 @@ public final class DeclaredConfig {
         this.type = config == null ? null : config.type();
         this.restartSyncPolicy = config == null ? RestartSyncPolicy.DEFER : config.restartSyncPolicy();
         this.readOnly = config != null && config.readOnly();
-        this.modIdDirectory = config != null && config.modIdDirectory();
 
         Map<String, Property> described = new LinkedHashMap<>();
         List<KeyProblem> foundKeyProblems = new ArrayList<>();
@@ -103,10 +101,6 @@ public final class DeclaredConfig {
 
     public boolean readOnly() {
         return readOnly;
-    }
-
-    public boolean modIdDirectory() {
-        return modIdDirectory;
     }
 
     public List<Property> properties() {

@@ -4,7 +4,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigSettings;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.storage.ConfigPathResolver;
@@ -49,7 +48,7 @@ class ReadFailurePersistenceTest {
         Files.createDirectories(configFile);
 
         try (ConfigHolder<StartupConfig> holder = RegisteredConfigs.create(
-            settings(StartupConfig.class, directory)).access()) {
+            StartupConfig.class, new ConfigScope("mod"), directory, new ConfigFileOwnership()).access()) {
             assertEquals(41, holder.data().value);
             assertTrue(Files.isDirectory(configFile));
         }
@@ -59,11 +58,11 @@ class ReadFailurePersistenceTest {
     void worldIoFailureDoesNotTryToPersistDefaults(@TempDir Path directory) throws IOException {
         Path installation = directory.resolve("installation");
         Path world = directory.resolve("world");
-        Path configFile = world.resolve("liteconfig").resolve("mod").resolve("world-read-failure.json5");
+        Path configFile = world.resolve("liteconfig").resolve("world-read-failure.json5");
         Files.createDirectories(configFile);
 
         RegisteredConfig<WorldConfig> registration = RegisteredConfigs.create(
-            settings(WorldConfig.class, installation));
+            WorldConfig.class, new ConfigScope("mod"), installation, new ConfigFileOwnership());
         try (ConfigHolder<WorldConfig> holder = registration.access()) {
             registration.worldContext(world, false);
 
@@ -81,7 +80,4 @@ class ReadFailurePersistenceTest {
         return resolver.activePath().orElseThrow();
     }
 
-    private static <T> ConfigSettings<T> settings(Class<T> type, Path directory) {
-        return new ConfigSettings<>(type, new ConfigScope("mod"), directory.toAbsolutePath().normalize());
-    }
 }
