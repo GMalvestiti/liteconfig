@@ -59,9 +59,9 @@ Declare the dependency in `fabric.mod.json` so Fabric refuses to load the mod wi
 
 ```json
 {
-  "depends": {
-    "liteconfig": ">=1.3.0-1.21"
-  }
+    "depends": {
+        "liteconfig": ">=1.3.0-1.21"
+    }
 }
 ```
 </details>
@@ -180,9 +180,8 @@ The saved JSON5 file looks like this:
 ```java
 @Config(
     name = "mymodfile",
-    path = "mymoddir1/mymoddir2",
+    path = "mymod/mymoddir1/mymoddir2",
     type = ConfigType.SERVER,
-    baseDir = "",
     readOnly = false,
     format = ConfigFormat.JSON,
     comment = "MyMod settings.",
@@ -212,7 +211,11 @@ public final class MyModConfig implements ConfigExtension {
     )
     public Renderer renderer = Renderer.DEFAULT;
 
-    @AllowedValues({"mysql", "sqlite"})
+    @AllowedValues(
+        value = {"mysql", "sqlite"},
+        normalize = EntryNormalization.NONE,
+        trim = true
+    )
     public String database = "sqlite";
 
     @AllowedValues(value = {"fast", "safe"}, normalize = EntryNormalization.UPPER_CASE)
@@ -346,7 +349,7 @@ synchronization.
 ```java
 public final class MyMod implements ModInitializer {
 
-    public static ConfigHolder<MyModConfig> CONFIG = LiteConfig.holder(MyModConfig.class, codecs -> codecs
+    public static ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class, codecs -> codecs
             .registerCodec(IntRange.class, IntRange.CODEC)
             .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
         .identifier("mymod")
@@ -357,14 +360,14 @@ public final class MyMod implements ModInitializer {
     @Override
     public void onInitialize() {
         // Fast shared read. Treat the returned object as read-only.
-        int currentScale = CONFIG.data().hudScale;
+        int currentScale = config.data().hudScale;
 
         // Stable deep copy owned by this caller.
-        MyModConfig snapshot = CONFIG.copy();
+        MyModConfig snapshot = config.copy();
         snapshot.display.hiddenHints.add("crafting");
 
         // Validated in-memory update.
-        UpdateResult result = CONFIG.update(state -> {
+        UpdateResult result = config.update(state -> {
             state.hudScale = 3;
             state.display.hiddenHints = new ArrayList<>(
                 snapshot.display.hiddenHints
@@ -376,13 +379,13 @@ public final class MyMod implements ModInitializer {
         }
 
         // Update and save.
-        UpdateResult saved = CONFIG.updateAndSave(state ->
+        UpdateResult saved = config.updateAndSave(state ->
             state.spawnRange = new IntRange(2, 24)
         );
         System.out.println("Saved: " + saved.accepted());
 
         // Structural metadata for screens, commands, generated help, etc.
-        CONFIG.metadata().flatten().forEach(property ->
+        config.metadata().flatten().forEach(property ->
             System.out.println(property.path() + " -> " + property.type().getSimpleName()));
     }
 }
