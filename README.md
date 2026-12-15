@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1><img src="https://gitlab.com/GMalvestiti/liteconfig/-/raw/main/src/main/resources/assets/liteconfig/icon.png" alt="Lite Config logo" width="128"><br>Lite Config</h1>
+<h1><img src="https://raw.githubusercontent.com/GMalvestiti/liteconfig/refs/heads/main/src/main/resources/assets/liteconfig/icon.png" alt="Lite Config logo" width="128"><br>Lite Config</h1>
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.gmalvestiti.minecraft/liteconfig-fabric?label=Maven%20Central&color=4c5469)](https://central.sonatype.com/namespace/com.gmalvestiti.minecraft)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21%20%E2%80%93%20latest-62b47a)
@@ -8,7 +8,7 @@
 ![NeoForge](https://img.shields.io/badge/NeoForge-supported-d7742f)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2f3542)](LICENSE.md)
 
-[Wiki](https://gitlab.com/GMalvestiti/liteconfig/-/wikis/home) · [Setup](https://gitlab.com/GMalvestiti/liteconfig/-/wikis/Setup) · [Quickstart](https://gitlab.com/GMalvestiti/liteconfig/-/wikis/Quickstart) · [Full Example](https://gitlab.com/GMalvestiti/liteconfig/-/wikis/Full-Configuration-Example)
+[Wiki](https://github.com/GMalvestiti/liteconfig/wiki) · [Setup](https://github.com/GMalvestiti/liteconfig/wiki/Setup) · [Quickstart](https://github.com/GMalvestiti/liteconfig/wiki/Quickstart) · [Full Example](https://github.com/GMalvestiti/liteconfig/wiki/Full-Configuration-Example)
 
 </div>
 
