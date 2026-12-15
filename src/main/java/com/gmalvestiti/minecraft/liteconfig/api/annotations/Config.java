@@ -6,7 +6,7 @@ import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.StateCloner;
-import com.gmalvestiti.minecraft.liteconfig.engine.state.copy.DefaultStateCloner;
+import com.gmalvestiti.minecraft.liteconfig.internal.value.copy.DefaultStateCloner;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -19,7 +19,7 @@ import java.lang.annotation.Target;
  * <p>The class must declare a no-argument constructor that LiteConfig can access reflectively;
  * its field values are the defaults. Static, transient, synthetic, and {@link Ignore @Ignore}
  * fields are skipped; every other instance field is persisted. Such a field must be non-final
- * and reflectively accessible, or holder creation fails. It may use a built-in supported type or
+ * and reflectively accessible, or handle creation fails. It may use a built-in supported type or
  * an exact type registered with a custom codec, but it must not be typed with another
  * {@code @Config} class. Each locally active registration owns one file at a time:
  *
@@ -38,7 +38,7 @@ import java.lang.annotation.Target;
  * under their own {@link #path()} folder.
  *
  * <p>{@link ConfigType#WORLD} uses {@code <world>/liteconfig} instead of the instance
- * config directory. Before a world loads, its holder exposes defaults without accessing a file.
+ * config directory. Before a world loads, its handle exposes defaults without accessing a file.
  * Two config classes resolving to one file are rejected with
  * {@code ConfigError.CONFLICTING_CONFIG_PATH}.
  *
@@ -78,30 +78,6 @@ public @interface Config {
      * @return the base directory, or {@code ""} for the platform config directory
      */
     String baseDir() default "";
-
-    /**
-     * Refuses explicit loads and updates through every holder of this config.
-     *
-     * <p>This is a registration-wide rule, not a choice made by an individual builder.
-     * {@code load()} follows {@link #readFailurePolicy()}, while {@code update(...)} and
-     * {@code updateAndSave(...)} follow {@link #updateFailurePolicy()}: strict policies throw,
-     * fallback policies skip the load or return a rejected update. Creating another holder
-     * cannot bypass this rule.
-     *
-     * <p>Initialization still loads persisted values, and remote synchronization may still
-     * publish server values. {@code save()} remains available for active, locally owned state.
-     * Published values must always be treated as read-only, regardless of this setting.
-     *
-     * <pre>{@code
-     * @Config(name = "settings", readOnly = true)
-     * public final class Settings {
-     *     public int hudScale = 2;
-     * }
-     * }</pre>
-     *
-     * @return {@code true} to refuse explicit loads and updates for the registration
-     */
-    boolean readOnly() default false;
 
     /**
      * Names the config file, and nothing else.
@@ -178,7 +154,7 @@ public @interface Config {
      * public final class MyModConfig { }
      * }</pre>
      *
-     * @return the cloner implementation shared by every holder of this config
+     * @return the cloner implementation shared by every handle of this config
      */
     Class<? extends StateCloner<?>> stateCloner() default DefaultStateCloner.class;
 
@@ -215,7 +191,7 @@ public @interface Config {
     /**
      * Heads the config file with an explanation of what it is for.
      *
-     * <p>The class-level counterpart of {@link Entry#comment()}: that one documents a
+     * <p>The class-level counterpart of {@link Property#comment()}: that one documents a
      * single field, this one documents the file as a whole. Use it for what the file is, how to
      * get the defaults back, or where the real documentation lives — the things a player wants
      * to read before the first setting:
@@ -257,8 +233,8 @@ public @interface Config {
      * }</pre>
      *
      * <p>For a config that shares only a value or two, leave this alone and mark those fields
-     * with {@link Entry#sync()} instead. With config-wide sync, use
-     * {@code @Entry(sync = SyncMode.DISABLED)} for local exceptions, including entire nested sections.
+     * with {@link Property#sync()} instead. With config-wide sync, use
+     * {@code @Property(sync = SyncMode.DISABLED)} for local exceptions, including entire nested sections.
      * {@link ConfigType#CLIENT} is always local; {@link ConfigType#WORLD} can synchronize only
      * while a server owns an active world.
      *
@@ -282,7 +258,7 @@ public @interface Config {
      * <pre>{@code
      * @Config(name = "rules", sync = SyncMode.ENABLED, restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
      * public final class Rules {
-     *     @Entry(restart = true)
+     *     @Property(restart = true)
      *     public boolean customMovement = true;
      * }
      * }</pre>
@@ -292,6 +268,30 @@ public @interface Config {
      * @return how to handle join configs whose SERVER restart-only values differ
      */
     RestartSyncPolicy restartSyncPolicy() default RestartSyncPolicy.DEFER;
+
+    /**
+     * Chooses whether values synced from a server overwrite the local config file.
+     *
+     * <p>On by default: every synced value received on join is written to this config's file, so
+     * the file matches the server's settings and keeps them after disconnecting. Set it to
+     * {@code false} to protect the player's own values. Only {@link Property#restart() restart-only}
+     * values are then saved, and other synced values replace the local ones in memory while
+     * connected; disconnecting restores what the file holds:
+     *
+     * <pre>{@code
+     * @Config(name = "rules", sync = SyncMode.ENABLED, overrideOnSync = false)
+     * public final class Rules {
+     *     public int maxTeamSize = 4;
+     * }
+     * }</pre>
+     *
+     * <p>Values excluded from sync are never touched. Only {@link ConfigType#SERVER} configs
+     * support this; other types ignore it.
+     *
+     * @return {@code true} to write synced server values to the local file (default),
+     *         {@code false} to keep them in memory only
+     */
+    boolean overrideOnSync() default true;
 
     /**
      * Declares which revision of this config the class expects, enabling migrations.

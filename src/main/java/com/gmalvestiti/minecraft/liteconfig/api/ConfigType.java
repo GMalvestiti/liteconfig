@@ -18,7 +18,7 @@ public enum ConfigType {
      * Settings owned by the current world, loaded from that world's save directory.
      * Restart-only edits remain pending until the world is loaded again. Remote clients apply
      * the world's initial synced settings on joining; later restart-only changes wait for
-     * another world session. Unbound holders expose defaults.
+     * another world session. Unbound handles expose defaults.
      */
     WORLD,
 

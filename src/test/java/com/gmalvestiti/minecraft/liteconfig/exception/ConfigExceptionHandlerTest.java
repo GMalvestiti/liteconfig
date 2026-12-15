@@ -228,7 +228,7 @@ class ConfigExceptionHandlerTest {
             handler(FailurePolicy.FALLBACK, FailurePolicy.STRICT, FailurePolicy.FALLBACK);
 
         assertEquals(
-            ConfigError.HOLDER_OPERATION_UNSUPPORTED,
+            ConfigError.HANDLE_OPERATION_UNSUPPORTED,
             assertThrows(LiteConfigException.class, () -> writeStrict.reject(ConfigOperation.SAVE, unsupported())).error()
         );
 
@@ -251,7 +251,7 @@ class ConfigExceptionHandlerTest {
     }
 
     private static LiteConfigException unsupported() {
-        return FACTORY.exception(ConfigError.HOLDER_OPERATION_UNSUPPORTED, "immutable", "load");
+        return FACTORY.exception(ConfigError.HANDLE_OPERATION_UNSUPPORTED, "immutable", "load");
     }
 
     private ConfigExceptionHandler handler(

@@ -1,0 +1,54 @@
+spec:
+    inputs:
+        version_release:
+            description: "Version of the release"
+            type: string
+            default: "1.0.0"
+
+---
+
+stages:
+    - build
+    - release
+
+image: eclipse-temurin:25-jdk
+
+variables:
+    GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle
+
+cache:
+    key: ${CI_COMMIT_REF_SLUG}
+    paths:
+        - .gradle/wrapper
+        - .gradle/caches
+
+build_job:
+    stage: build
+    rules:
+        - if: '$CI_PIPELINE_SOURCE == "web"'
+    before_script:
+        - chmod +x ./gradlew
+    script:
+        - ./gradlew buildAndCollect
+        - ls -lhR build/libs
+    artifacts:
+        name: "release-artifacts"
+        paths:
+            - build/libs/**/*.jar
+            - LICENSE.md
+        expire_in: 1 week
+
+create_release:
+    stage: release
+    image: registry.gitlab.com/gitlab-org/release-cli:latest
+    needs:
+        - job: build_job
+          artifacts: true
+    rules:
+        - if: '$CI_PIPELINE_SOURCE == "web"'
+    script:
+        - echo "Creating release for version $[[ inputs.version_release ]]"
+        - |
+            release-cli create --name "Release v$[[ inputs.version_release ]]" \
+              --description "Automatic release of version $[[ inputs.version_release ]]" \
+              --tag-name "$[[ inputs.version_release ]]"

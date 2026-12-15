@@ -3,6 +3,7 @@ package com.gmalvestiti.minecraft.liteconfig.network.packet;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigBytes;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigPayloads;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncProtocol;
+import com.gmalvestiti.minecraft.liteconfig.support.TestSyncPlatform;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.SharedConstants;
@@ -13,12 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.gmalvestiti.minecraft.liteconfig.support.TestSyncPlatform;
-import java.util.Map;
-import java.util.UUID;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncProtocol.ENTRIES_PER_PACKET;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,7 +38,7 @@ class ConfigSyncS2CPacketTest {
     void testRoundTripsConfigPayloadThroughVanillaCodec(boolean joining) {
         ConfigSyncS2CPacket original =
             new ConfigSyncS2CPacket(
-                42, true, joining, Map.of("example.rules", ConfigBytes.of(new byte[] {1, 2, 3})));
+                42, true, joining, Map.of("example.rules", ConfigBytes.of(new byte[]{1, 2, 3})));
         var buffer = Unpooled.buffer();
 
         ConfigSyncS2CPacket.STREAM_CODEC.encode(buffer, original);
@@ -96,7 +96,7 @@ class ConfigSyncS2CPacketTest {
     @Test
     void testPacketCreationDefensivelyCopiesEntries() {
         Map<String, ConfigBytes> configs = new LinkedHashMap<>();
-        configs.put("example.rules", ConfigBytes.of(new byte[] {1}));
+        configs.put("example.rules", ConfigBytes.of(new byte[]{1}));
 
         ConfigSyncS2CPacket packet = new ConfigSyncS2CPacket(0, true, true, configs);
         configs.clear();
@@ -145,6 +145,30 @@ class ConfigSyncS2CPacketTest {
     }
 
     @Test
+    void testRejectsOverlongIdsWhileDecodingRequestsAndEntries() {
+        String id = "a".repeat(ConfigSyncProtocol.MAX_ID_BYTES + 1);
+        var request = Unpooled.buffer();
+        var entries = Unpooled.buffer();
+        try {
+            request.writeBoolean(true);
+            ByteBufCodecs.VAR_INT.encode(request, 1);
+            ByteBufCodecs.STRING_UTF8.encode(request, id);
+
+            ByteBufCodecs.VAR_INT.encode(entries, 1);
+            ByteBufCodecs.STRING_UTF8.encode(entries, id);
+            ByteBufCodecs.VAR_INT.encode(entries, 0);
+
+            assertThrows(
+                DecoderException.class,
+                () -> ConfigSyncRequestC2SPacket.STREAM_CODEC.decode(request));
+            assertThrows(DecoderException.class, () -> ConfigPayloads.decodeEntries(entries));
+        } finally {
+            request.release();
+            entries.release();
+        }
+    }
+
+    @Test
     void testSplitsEntriesIntoPacketsOfSixtyFour() {
         Map<String, ConfigBytes> configs = configs(ENTRIES_PER_PACKET * 2 + 1);
 
@@ -166,7 +190,7 @@ class ConfigSyncS2CPacketTest {
 
     private static Map<String, ConfigBytes> configs(int count) {
         Map<String, ConfigBytes> configs = new LinkedHashMap<>(count);
-        ConfigBytes value = ConfigBytes.of(new byte[] {1});
+        ConfigBytes value = ConfigBytes.of(new byte[]{1});
         for (int index = 0; index < count; index++) {
             configs.put("example.config" + index, value);
         }

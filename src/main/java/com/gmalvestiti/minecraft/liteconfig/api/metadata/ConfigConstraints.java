@@ -1,6 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.api.metadata;
 
-import com.gmalvestiti.minecraft.liteconfig.api.EntryNormalization;
+import com.gmalvestiti.minecraft.liteconfig.api.PropertyNormalization;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Length;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.NotBlank;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.NotNull;
@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
  * }
  * }</pre>
  *
- * <p>The same rules are enforced by the holder, so an editor that ignores them still cannot
+ * <p>The same rules are enforced by the handle, so an editor that ignores them still cannot
  * publish a value the library would reject.
  *
  * @param min inclusive lower bound from {@link Range#min()}, empty when unbounded
@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
  * @param hasLength whether the field has a {@link Length} constraint, including an unbounded one
  * @param hasNotNull whether the field has a {@link NotNull} constraint
  * @param hasNotBlank whether the field has a {@link NotBlank} constraint
- * @param normalization case policy for allowed string values; {@link EntryNormalization#NONE}
+ * @param normalization case policy for allowed string values; {@link PropertyNormalization#NONE}
  *                      for fields without {@code @AllowedValues}, including enums
  * @param trim whether allowed choices and string values are trimmed before case normalization;
  *             {@code false} for fields without {@code @AllowedValues}, including enums
@@ -60,10 +60,18 @@ public record ConfigConstraints(
     boolean hasLength,
     boolean hasNotNull,
     boolean hasNotBlank,
-    EntryNormalization normalization,
+    PropertyNormalization normalization,
     boolean trim
 ) {
 
+    /**
+     * Normalizes allowed values and derives the constraint-presence flags.
+     *
+     * @param allowedValues accepted values; copied and normalized in declaration order
+     * @param normalization case and trim policy applied to each allowed value
+     * @throws NullPointerException if an optional, {@code allowedValues}, its elements, or
+     *                              {@code normalization} is {@code null}
+     */
     public ConfigConstraints {
         Objects.requireNonNull(normalization, "normalization");
         allowedValues = List.copyOf(allowedValues).stream()

@@ -1,20 +1,24 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
 import com.gmalvestiti.minecraft.liteconfig.shared.TranslationKey;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.ConfigSyncTransactions;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.codec.ConfigSyncSchema;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.codec.SyncedValue;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigRegistry;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
@@ -269,7 +273,7 @@ class SyncedConfigTest {
         source.state().replace(candidate);
 
         ConfigBytes payload = SyncedConfig.of(source).cachedSnapshot().data();
-        target.holderEvents().addUpdateEvent(state -> updates[0]++);
+        target.handleEvents().addUpdateEvent(state -> updates[0]++);
 
         apply(SyncedConfig.of(target), payload);
         apply(SyncedConfig.of(target), payload);
@@ -331,7 +335,7 @@ class SyncedConfigTest {
         source.state().replace(candidate);
 
         AtomicInteger notifications = new AtomicInteger();
-        target.holderEvents().addUpdateEvent(ignored -> notifications.incrementAndGet());
+        target.handleEvents().addUpdateEvent(ignored -> notifications.incrementAndGet());
 
         apply(SyncedConfig.of(target), SyncedConfig.of(source).cachedSnapshot().data());
         assertEquals(List.of(new SyncListenerEvent(1, 7, true)), ListenerSyncedConfig.EVENTS);
@@ -355,7 +359,7 @@ class SyncedConfigTest {
             create(ListenerSyncedConfig.class, tempDir.resolve("source"));
         RegisteredConfig<ListenerSyncedConfig> target =
             create(ListenerSyncedConfig.class, tempDir.resolve("target"));
-        ConfigHolder<ListenerSyncedConfig> holder = target.access();
+        ConfigHandle<ListenerSyncedConfig> handle = target.access();
         ListenerSyncedConfig candidate = source.state().copyOfCanonical();
         candidate.shared = 7;
         source.state().replace(candidate);
@@ -364,7 +368,7 @@ class SyncedConfigTest {
         List<Boolean> updateAccepted = new ArrayList<>();
         ListenerSyncedConfig.AFTER_RECORD = () -> {
             monitorHeld.add(Thread.holdsLock(target.state().operationLock()));
-            updateAccepted.add(holder.update(value -> {}).accepted());
+            updateAccepted.add(handle.update(value -> {}).accepted());
         };
         try {
             apply(synced, SyncedConfig.of(source).cachedSnapshot().data());
@@ -377,11 +381,11 @@ class SyncedConfigTest {
 
         assertEquals(List.of(false, false), monitorHeld);
         assertEquals(List.of(false, true), updateAccepted);
-        assertEquals(1, holder.data().shared);
+        assertEquals(1, handle.data().shared);
     }
 
     @Test
-    void testClientSyncNotifiesHolderEventsWithoutUsingThemForBroadcast(@TempDir Path tempDir) {
+    void testClientSyncNotifiesHandleEventsWithoutUsingThemForBroadcast(@TempDir Path tempDir) {
         RegisteredConfig<ListenerSyncedConfig> source =
             create(ListenerSyncedConfig.class, tempDir.resolve("source"));
         RegisteredConfig<ListenerSyncedConfig> target =
@@ -393,13 +397,13 @@ class SyncedConfigTest {
 
         AtomicInteger allUpdates = new AtomicInteger();
         SyncedConfig<ListenerSyncedConfig> synced = SyncedConfig.of(target);
-        synced.registerLocalChangeBroadcast();
-        target.holderEvents().addUpdateEvent(ignored -> allUpdates.incrementAndGet());
+        target.localChangeNotifier().setListener(synced, () -> {});
+        target.handleEvents().addUpdateEvent(ignored -> allUpdates.incrementAndGet());
 
         apply(synced, SyncedConfig.of(source).cachedSnapshot().data());
 
         assertEquals(1, allUpdates.get());
-        target.syncNotifier().notifyLocalChange();
+        target.localChangeNotifier().notifyLocalChange();
         assertEquals(1, allUpdates.get());
     }
 
@@ -410,7 +414,7 @@ class SyncedConfigTest {
         RegisteredConfig<ListenerSyncedConfig> target =
             create(ListenerSyncedConfig.class, tempDir.resolve("target"));
         List<Integer> published = new ArrayList<>();
-        target.holderEvents().addUpdateEvent(state -> published.add(state.shared));
+        target.handleEvents().addUpdateEvent(state -> published.add(state.shared));
 
         ListenerSyncedConfig second = source.state().copyOfCanonical();
         second.shared = 2;
@@ -441,8 +445,8 @@ class SyncedConfigTest {
         second.shared = 2;
         third.shared = 3;
 
-        Runnable firstDrain = config.model().listeners().enqueueChanged(first, second, false);
-        Runnable secondDrain = config.model().listeners().enqueueChanged(second, third, false);
+        Runnable firstDrain = config.fieldListeners().enqueueChanged(first, second, false);
+        Runnable secondDrain = config.fieldListeners().enqueueChanged(second, third, false);
 
         firstDrain.run();
         secondDrain.run();
@@ -641,7 +645,7 @@ class SyncedConfigTest {
 
         Path clientDir = tempDir.resolve("client");
 
-        ConfigHolder<PartiallySyncedConfig> client = TestFixtures.holder(PartiallySyncedConfig.class, clientDir)
+        ConfigHandle<PartiallySyncedConfig> client = TestFixtures.handle(PartiallySyncedConfig.class, clientDir)
             .label("mod")
             .create();
 
@@ -713,12 +717,12 @@ class SyncedConfigTest {
         CALM
     }
 
-    @Config(name = "custom-wire", sync = SyncMode.ENABLED)
+    @Config(name = "custom-wire", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class CustomWireConfig {
         public RgbColor color = new RgbColor(1, 2);
     }
 
-    @Config(name = "listener-sync", sync = SyncMode.ENABLED)
+    @Config(name = "listener-sync", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class ListenerSyncedConfig {
 
         private static final List<SyncListenerEvent> EVENTS =
@@ -730,7 +734,7 @@ class SyncedConfigTest {
         private static Runnable AFTER_RECORD = () -> {
         };
 
-        @Entry(listener = "record")
+        @Property(listener = "record")
         public int shared = 1;
 
         private void record(Integer oldValue, Integer newValue, boolean fromSync) {
@@ -762,7 +766,7 @@ class SyncedConfigTest {
         );
     }
 
-    @Config(name = "snapshot-lock", sync = SyncMode.ENABLED)
+    @Config(name = "snapshot-lock", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class SnapshotLockConfig {
         public SnapshotLockValue value = new SnapshotLockValue(1);
     }
@@ -796,7 +800,7 @@ class SyncedConfigTest {
         );
     }
 
-    @Config(name = "wire-types", sync = SyncMode.ENABLED)
+    @Config(name = "wire-types", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class WireTypesConfig {
         public boolean flag = true;
         public byte tiny = 1;
@@ -810,12 +814,12 @@ class SyncedConfigTest {
         public Mood mood = Mood.BRIGHT;
     }
 
-    @Config(name = "vanilla-codec", sync = SyncMode.ENABLED)
+    @Config(name = "vanilla-codec", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class VanillaCodecConfig {
         public IntRange range = new IntRange(2, 8);
     }
 
-    @Config(name = "collection-wire", sync = SyncMode.ENABLED)
+    @Config(name = "collection-wire", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class CollectionWireConfig {
         public List<String> labels = new ArrayList<>();
         public Map<String, Integer> weights = new LinkedHashMap<>();
@@ -823,18 +827,18 @@ class SyncedConfigTest {
         public Set<String> tags = new LinkedHashSet<>();
     }
 
-    @Config(name = "partial-sync")
+    @Config(name = "partial-sync", overrideOnSync = false)
     public static class PartiallySyncedConfig {
 
-        @Entry(sync = SyncMode.ENABLED)
+        @Property(sync = SyncMode.ENABLED)
         public int shared = 1;
 
         public String private_ = "local";
     }
 
-    @Config(name = "dependent-restart", sync = SyncMode.ENABLED)
+    @Config(name = "dependent-restart", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class DependentRestartConfig implements ConfigExtension {
-        @Entry(restart = true)
+        @Property(restart = true)
         public int poolSize = 8;
         public int workers = 4;
 
@@ -846,9 +850,9 @@ class SyncedConfigTest {
         }
     }
 
-    @Config(name = "strict-restart", sync = SyncMode.ENABLED, restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
+    @Config(name = "strict-restart", sync = SyncMode.ENABLED, overrideOnSync = false, restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
     public static class StrictRestartConfig {
-        @Entry(restart = true)
+        @Property(restart = true)
         public int restartValue = 8;
         public int immediate = 1;
     }

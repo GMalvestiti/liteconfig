@@ -2,10 +2,10 @@ package com.gmalvestiti.minecraft.liteconfig.registry;
 
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
@@ -37,39 +37,39 @@ class WorldConfigRegistryTest {
     void restartSelectionsAreIsolatedAndAppliedAtEachWorldLoad(@TempDir Path directory) throws Exception {
         Path first = directory.resolve("first");
         Path second = directory.resolve("second");
-        try (ConfigHolder<RestartWorld> holder = TestFixtures.holder(RestartWorld.class, directory.resolve("config"))
+        try (ConfigHandle<RestartWorld> handle = TestFixtures.handle(RestartWorld.class, directory.resolve("config"))
             .label("mod").create()) {
             ConfigRegistry.activateWorld(first);
-            assertTrue(holder.updateAndSave(value -> {
+            assertTrue(handle.updateAndSave(value -> {
                 value.restart = 8;
                 value.immediate = 2;
             }).accepted());
-            assertEquals(5, holder.data().restart);
-            assertEquals(8, holder.pending().orElseThrow().restart);
-            holder.load();
-            assertEquals(5, holder.data().restart);
+            assertEquals(5, handle.data().restart);
+            assertEquals(8, handle.pending().orElseThrow().restart);
+            handle.load();
+            assertEquals(5, handle.data().restart);
             ConfigRegistry.activateWorld(second);
-            assertEquals(5, holder.data().restart);
-            assertEquals(1, holder.data().immediate);
-            assertTrue(holder.pending().isEmpty());
-            assertTrue(holder.updateAndSave(value -> value.restart = 11).accepted());
+            assertEquals(5, handle.data().restart);
+            assertEquals(1, handle.data().immediate);
+            assertTrue(handle.pending().isEmpty());
+            assertTrue(handle.updateAndSave(value -> value.restart = 11).accepted());
             ConfigRegistry.activateWorld(first);
-            assertEquals(8, holder.data().restart);
-            assertEquals(2, holder.data().immediate);
-            assertTrue(holder.pending().isEmpty());
-            assertTrue(holder.update(value -> value.restart = 19).accepted());
+            assertEquals(8, handle.data().restart);
+            assertEquals(2, handle.data().immediate);
+            assertTrue(handle.pending().isEmpty());
+            assertTrue(handle.update(value -> value.restart = 19).accepted());
             ConfigRegistry.deactivateWorld();
-            assertTrue(holder.pending().isEmpty());
+            assertTrue(handle.pending().isEmpty());
             ConfigRegistry.activateWorld(second);
-            assertEquals(11, holder.data().restart);
+            assertEquals(11, handle.data().restart);
             ConfigRegistry.activateWorld(first);
-            assertEquals(8, holder.data().restart, "unsaved selections do not leak into the next world load");
+            assertEquals(8, handle.data().restart, "unsaved selections do not leak into the next world load");
         }
     }
 
     @Config(name = "restart-world", type = ConfigType.WORLD)
     static class RestartWorld {
-        @Entry(restart = true)
+        @Property(restart = true)
         int restart = 5;
         int immediate = 1;
     }
@@ -79,7 +79,7 @@ class WorldConfigRegistryTest {
         static final AtomicReference<Object> operationMonitor = new AtomicReference<>();
         static final AtomicBoolean fieldListenerHeldMonitor = new AtomicBoolean();
 
-        @Entry(listener = "changed")
+        @Property(listener = "changed")
         public int value = 5;
 
         private void changed(Integer before, Integer after, boolean fromSync) {
@@ -129,7 +129,7 @@ class WorldConfigRegistryTest {
     }
 
     @Test
-    void testStableHolderSwitchesWorldFilesAndRestoresDefaults(@TempDir Path directory) throws Exception {
+    void testStableHandleSwitchesWorldFilesAndRestoresDefaults(@TempDir Path directory) throws Exception {
         Path installation = directory.resolve("installation");
         Path firstWorld = directory.resolve("first");
         Path secondWorld = directory.resolve("second");
@@ -138,47 +138,47 @@ class WorldConfigRegistryTest {
         Files.writeString(firstFile, "{\"value\":11}");
         RegisteredConfig<WorldConfig> registration = register(WorldConfig.class, installation);
         List<Integer> loads = new ArrayList<>();
-        AtomicBoolean holderEventHeldMonitor = new AtomicBoolean();
+        AtomicBoolean handleEventHeldMonitor = new AtomicBoolean();
         WorldConfig.operationMonitor.set(registration.state().operationLock());
 
-        try (ConfigHolder<WorldConfig> holder = TestFixtures.holder(WorldConfig.class, installation)
+        try (ConfigHandle<WorldConfig> handle = TestFixtures.handle(WorldConfig.class, installation)
             .label("mod").onLoad(config -> {
                 loads.add(config.value);
-                holderEventHeldMonitor.compareAndSet(false,
+                handleEventHeldMonitor.compareAndSet(false,
                     Thread.holdsLock(registration.state().operationLock()));
             }).create()) {
-            assertEquals(5, holder.data().value);
+            assertEquals(5, handle.data().value);
             assertFalse(registration.isActive());
             assertFalse(registration.isLocallyWritable());
             assertFalse(Files.exists(installation));
 
             ConfigRegistry.activateWorld(firstWorld);
-            assertEquals(11, holder.data().value);
-            assertFalse(holderEventHeldMonitor.get());
+            assertEquals(11, handle.data().value);
+            assertFalse(handleEventHeldMonitor.get());
             assertFalse(WorldConfig.fieldListenerHeldMonitor.get());
             assertTrue(registration.isActive());
             assertTrue(registration.isLocallyWritable());
             assertEquals(List.of(11), loads);
-            assertTrue(holder.updateAndSave(config -> config.value = 19).accepted());
+            assertTrue(handle.updateAndSave(config -> config.value = 19).accepted());
 
             ConfigRegistry.activateWorld(secondWorld);
-            assertEquals(5, holder.data().value);
-            assertTrue(holder.updateAndSave(config -> config.value = 23).accepted());
+            assertEquals(5, handle.data().value);
+            assertTrue(handle.updateAndSave(config -> config.value = 23).accepted());
             ConfigRegistry.activateWorld(firstWorld);
-            assertEquals(19, holder.data().value);
+            assertEquals(19, handle.data().value);
             assertEquals(List.of(11, 5, 19), loads);
             assertTrue(Files.readString(worldFile(secondWorld)).contains("23"));
             assertFalse(Files.exists(installation));
 
             ConfigRegistry.deactivateWorld();
             assertFalse(registration.isActive());
-            assertEquals(5, holder.data().value);
+            assertEquals(5, handle.data().value);
             String saved = Files.readString(firstFile);
-            holder.load();
-            holder.save();
-            assertFalse(holder.update(config -> config.value = 99).accepted());
-            assertFalse(holder.updateAndSave(config -> config.value = 99).accepted());
-            assertEquals(5, holder.data().value);
+            handle.load();
+            handle.save();
+            assertFalse(handle.update(config -> config.value = 99).accepted());
+            assertFalse(handle.updateAndSave(config -> config.value = 99).accepted());
+            assertEquals(5, handle.data().value);
             assertEquals(saved, Files.readString(firstFile));
         } finally {
             ConfigRegistry.release(registration);
@@ -196,7 +196,7 @@ class WorldConfigRegistryTest {
 
         assertSame(first, second);
         assertSame(first.access(), second.access());
-        assertSame(first.access(), TestFixtures.holder(WorldConfig.class, directory.resolve("third-installation"))
+        assertSame(first.access(), TestFixtures.handle(WorldConfig.class, directory.resolve("third-installation"))
             .label("mod").create());
         assertTrue(first.isActive());
         assertEquals(ConfigType.WORLD, first.pathResolver().type());
@@ -312,16 +312,16 @@ class WorldConfigRegistryTest {
         Path world = directory.resolve("world");
         RegisteredConfig<WorldConfig> registration =
             register(WorldConfig.class, installation);
-        ConfigHolder<WorldConfig> first =
-            TestFixtures.holder(WorldConfig.class, installation).label("mod").create();
-        ConfigHolder<WorldConfig> second =
-            TestFixtures.holder(WorldConfig.class, installation).label("mod").create();
+        ConfigHandle<WorldConfig> first =
+            TestFixtures.handle(WorldConfig.class, installation).label("mod").create();
+        ConfigHandle<WorldConfig> second =
+            TestFixtures.handle(WorldConfig.class, installation).label("mod").create();
         List<Integer> loads = new ArrayList<>();
         first.onLoad(loaded -> {
             loads.add(loaded.value);
             second.close();
             assertSame(loaded, assertDoesNotThrow(first::data));
-            assertEquals(ConfigError.HOLDER_CLOSED,
+            assertEquals(ConfigError.HANDLE_CLOSED,
                 assertThrows(LiteConfigException.class, first::metadata).error());
             assertEquals(ConfigError.CONFLICTING_CONFIG_PATH,
                 assertThrows(LiteConfigException.class, () -> register(

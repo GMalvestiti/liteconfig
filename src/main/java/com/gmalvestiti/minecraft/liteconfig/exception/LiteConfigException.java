@@ -14,7 +14,7 @@ import java.util.Objects;
  *
  * <pre>{@code
  * try {
- *     holder.load();
+ *     handle.load();
  * } catch (LiteConfigException failure) {
  *     switch (failure.error()) {
  *         case MALFORMED_CONFIG_DATA -> recreateConfigFile();
@@ -79,6 +79,8 @@ public final class LiteConfigException extends RuntimeException {
      * @param cause the originating exception; may be {@code null}
      * @throws NullPointerException if {@code error}, {@code rawMessage}, or {@code violations}
      *     is {@code null}
+     * @deprecated Use {@link #of(ConfigError, String, String, List, Throwable)} instead:
+     * {@code LiteConfigException.of(error, label, message, List.of(), cause)}.
      */
     @Deprecated
     public LiteConfigException(

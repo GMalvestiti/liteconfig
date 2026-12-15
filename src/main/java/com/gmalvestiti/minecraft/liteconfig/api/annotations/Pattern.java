@@ -29,7 +29,7 @@ import java.lang.annotation.Target;
  * persisted path. The pattern is published on {@link ConfigMetadata} for editors that validate
  * as the player types.
  *
- * <p>An expression that does not compile is rejected when the holder is built, rather than on
+ * <p>An expression that does not compile is rejected when the handle is built, rather than on
  * the first value that reaches it.
  */
 @Documented

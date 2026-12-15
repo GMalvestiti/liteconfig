@@ -6,12 +6,12 @@ import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
  * Chooses what happens when restart-only values differ during join synchronization.
  *
  * <p>After initialization, local edits, explicit reloads, and live server sync keep restart-only
- * changes in {@link ConfigHolder#pending()} without changing active values. This policy never
+ * changes in {@link ConfigHandle#pending()} without changing active values. This policy never
  * disconnects an already-connected player. CLIENT and SERVER changes take effect at game startup;
  * WORLD changes take effect in the next world session, though initial synced values apply on join.
  *
  * <p>Synced SERVER restart values are saved to the client's config file under either policy and do
- * not become active on reconnect or holder reload.
+ * not become active on reconnect or handle reload.
  *
  * @see Config#restartSyncPolicy()
  */

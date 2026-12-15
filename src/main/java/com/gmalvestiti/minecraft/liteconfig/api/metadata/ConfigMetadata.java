@@ -1,23 +1,24 @@
 package com.gmalvestiti.minecraft.liteconfig.api.metadata;
 
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * A structural description of one config root, obtained from {@link ConfigHolder#metadata()}.
+ * A structural description of one config root, obtained from {@link ConfigHandle#metadata()}.
  *
- * <p>Lite Config does not draw config screens, but it knows everything a screen would need to
- * draw one. The metadata is that knowledge, published as plain data: the properties of the root,
- * their defaults, their documentation, and the rules they enforce. Nothing here reads or writes
- * the current state — use {@link ConfigHolder#data()} for values.
+ * <p>This metadata describes the properties, defaults, documentation, generic types,
+ * and declared constraints a screen can use to choose controls.</p>
+ *
+ * <p>Nothing here reads or writes current values — use {@link ConfigHandle#copy()} for an editable
+ * snapshot and {@link ConfigHandle#update(java.util.function.Consumer)} to apply it.</p>
  *
  * <pre>{@code
- * ConfigMetadata metadata = holder.metadata();
+ * ConfigMetadata metadata = handle.metadata();
  *
  * for (ConfigProperty property : metadata.properties()) {
  *     LOGGER.info("{} ({}) defaults to {}", property.path(), property.type(), property.defaultValue());
@@ -38,7 +39,8 @@ import java.util.stream.Stream;
  * @param type the root config class this metadata describes
  * @param comment the lines declared with {@link Config#comment()}, empty when undocumented
  * @param version the declared {@link Config#version()}, or {@code 0} when versioning is off
- * @param properties the top-level properties, in declaration order
+ * @param properties the top-level properties, ordered by Java field name within each class;
+ *                   subclass fields precede inherited fields
  */
 public record ConfigMetadata(
     Class<?> type,
@@ -47,6 +49,13 @@ public record ConfigMetadata(
     List<ConfigProperty> properties
 ) {
 
+    /**
+     * Stores immutable copies of the comment and property lists.
+     *
+     * @param comment    lines describing the config; copied into an immutable list
+     * @param properties top-level config properties; copied into an immutable list
+     * @throws NullPointerException if either list or one of its elements is {@code null}
+     */
     public ConfigMetadata {
         comment = List.copyOf(comment);
         properties = List.copyOf(properties);
@@ -81,8 +90,9 @@ public record ConfigMetadata(
      *
      * <p>Nothing is sent unless it was asked for, so this is empty for a config that keeps to
      * itself. What remains are the plain values — never the nested objects that hold them — that
-     * {@link Config#sync()} or {@link Entry#sync()} put on the wire, ordered depth first by
-     * declaration. That order does not depend on the state, so it is safe to rely on when
+     * {@link Config#sync()} or {@link Property#sync()} put on the wire, ordered depth first by
+     * Java field name within each class, with subclass fields before inherited fields. That order
+     * does not depend on the state, so it is safe to rely on when
      * writing and reading a payload:
      *
      * <pre>{@code
@@ -93,7 +103,7 @@ public record ConfigMetadata(
      *
      * <p>Values travel from the server to its clients and never the other way.
      *
-     * @return the synced value properties in declaration order; never {@code null}
+     * @return the synced value properties in stable field-name order; never {@code null}
      */
     public List<ConfigProperty> synced() {
         return MetadataTraversal.synced(properties);

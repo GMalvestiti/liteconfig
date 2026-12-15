@@ -1,6 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.api.annotations;
 
-import com.gmalvestiti.minecraft.liteconfig.api.EntryNormalization;
+import com.gmalvestiti.minecraft.liteconfig.api.PropertyNormalization;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
@@ -19,10 +19,10 @@ import java.util.Locale;
  *     {@code @AllowedValues({"mysql", "sqlite"})}
  *     public String database = "sqlite";
  *
- *     {@code @AllowedValues(value = {"fast", "safe"}, normalize = EntryNormalization.UPPER_CASE)}
+ *     {@code @AllowedValues(value = {"fast", "safe"}, normalize = PropertyNormalization.UPPER_CASE)}
  *     public String mode = "SAFE";
  *
- *     {@code @AllowedValues(value = {"Custom"}, normalize = EntryNormalization.NONE, trim = false)}
+ *     {@code @AllowedValues(value = {"Custom"}, normalize = PropertyNormalization.NONE, trim = false)}
  *     public String label = "Custom";
  * }
  * </pre>
@@ -30,7 +30,7 @@ import java.util.Locale;
  * <p>Violations are reported under the id {@code value.<path>}, using the property's dotted
  * persisted path. Accepted values and declared choices are trimmed and lowercased by default.
  * Trimming uses {@link String#trim()} before case normalization with {@link Locale#ROOT}.
- * Both happen before validation and restart comparisons. {@link EntryNormalization#NONE}
+ * Both happen before validation and restart comparisons. {@link PropertyNormalization#NONE}
  * preserves case; set {@link #trim()} to {@code false} to preserve surrounding whitespace too.
  */
 @Documented
@@ -50,7 +50,7 @@ public @interface AllowedValues {
      *
      * @return the normalization policy, lower case by default
      */
-    EntryNormalization normalize() default EntryNormalization.LOWER_CASE;
+    PropertyNormalization normalize() default PropertyNormalization.LOWER_CASE;
 
     /**
      * Removes leading and trailing characters with {@link String#trim()} before normalizing case.

@@ -30,7 +30,7 @@ import java.lang.annotation.Target;
  * persisted path. The bounds are published on {@link ConfigMetadata}.
  *
  * <p>Bounds that cannot be satisfied — a negative {@code min}, or a {@code min} above the
- * {@code max} — are rejected when the holder is built.
+ * {@code max} — are rejected when the handle is built.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

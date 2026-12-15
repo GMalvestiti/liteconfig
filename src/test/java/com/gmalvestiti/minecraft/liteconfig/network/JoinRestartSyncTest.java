@@ -5,8 +5,10 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.RestartSyncStore;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncHandshakeS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
@@ -155,7 +157,7 @@ class JoinRestartSyncTest {
         config.state().replace(server);
         List<ConfigSyncS2CPacket> packets;
         try {
-            packets = ServerConfigSync.payloadsFor(requests.getFirst());
+            packets = ServerConfigSync.requestedPayloads(requests.getFirst());
         } finally {
             config.state().restore(before);
         }
@@ -262,7 +264,7 @@ class JoinRestartSyncTest {
         CommonServerPlatform.bind(platform);
         sent.clear();
 
-        platform.refreshManifest();
+        ServerConfigSync.refreshManifest();
 
         assertFalse(sent.isEmpty());
         for (CustomPacketPayload packet : sent) {
@@ -306,10 +308,33 @@ class JoinRestartSyncTest {
         ClientConfigSync.receiveHandshake(new ConfigSyncHandshakeS2CPacket(joining, TestSyncPlatform.serverId(), Map.of(id, hash)));
     }
 
-    @Config(name = "join-rules", sync = SyncMode.ENABLED,
+    @Config(name = "join-rules", sync = SyncMode.ENABLED, overrideOnSync = false,
         restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
     static class JoinRules {
-        @Entry(restart = true)
+        @Property(restart = true)
+        int restart = 5;
+        int immediate = 1;
+    }
+
+    @Test
+    void overrideOnSyncWritesLiveValuesToTheFileUnlessDisabled(@TempDir Path directory) throws Exception {
+        RegisteredConfig<PersistRules> persisted = create(PersistRules.class, directory);
+        ConfigBytes remote = encode(persisted, value -> value.immediate = 9);
+
+        receive(persisted, remote, true);
+
+        assertTrue(Files.readString(persisted.access().path().orElseThrow()).contains("\"immediate\": 9"));
+
+        RegisteredConfig<JoinRules> plain = create(JoinRules.class, directory);
+        receive(plain, encode(plain, value -> value.immediate = 9), true);
+
+        assertFalse(Files.readString(plain.access().path().orElseThrow()).contains("\"immediate\": 9"));
+    }
+
+    @Config(name = "persist-rules", sync = SyncMode.ENABLED,
+        restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
+    static class PersistRules {
+        @Property(restart = true)
         int restart = 5;
         int immediate = 1;
     }
@@ -317,7 +342,7 @@ class JoinRestartSyncTest {
     @Config(name = "join-world-rules", type = ConfigType.WORLD, sync = SyncMode.ENABLED,
         restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
     static class JoinWorldRules {
-        @Entry(restart = true)
+        @Property(restart = true)
         int restart = 5;
     }
 

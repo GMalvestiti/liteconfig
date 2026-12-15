@@ -1,14 +1,15 @@
 package com.gmalvestiti.minecraft.liteconfig.validation;
 
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.AllowedValues;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Pattern;
 import com.gmalvestiti.minecraft.liteconfig.api.metadata.ConfigConstraints;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigModel;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigModel;
+import com.gmalvestiti.minecraft.liteconfig.internal.runtime.validation.ConfigGuard;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
@@ -22,7 +23,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
-import static com.gmalvestiti.minecraft.liteconfig.api.EntryNormalization.*;
+import static com.gmalvestiti.minecraft.liteconfig.api.PropertyNormalization.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(ConfigRegistryIsolation.class)
@@ -139,19 +140,19 @@ class ConfigNormalizationTest {
     @Test
     void publishesNormalizedDefaultsAndUpdatesWithoutChangingOlderSnapshots(@TempDir Path directory)
         throws IOException {
-        ConfigHolder<Choices> holder = holder(directory);
-        Choices initial = holder.data();
+        ConfigHandle<Choices> handle = handle(directory);
+        Choices initial = handle.data();
         assertEquals("sqlite", initial.database);
         assertEquals("SAFE", initial.nested.mode);
         assertEquals("CuStOm", initial.preserved);
-        assertTrue(holder.update(candidate -> candidate.database = " MYSQL ").accepted());
-        assertEquals("mysql", holder.data().database);
+        assertTrue(handle.update(candidate -> candidate.database = " MYSQL ").accepted());
+        assertEquals("mysql", handle.data().database);
         assertEquals("sqlite", initial.database);
-        assertTrue(holder.update(candidate -> candidate.nested.mode = " safe ").accepted());
-        assertTrue(holder.updateAndSave(candidate -> candidate.database = " SQLITE ").accepted());
-        assertEquals("sqlite", holder.data().database);
+        assertTrue(handle.update(candidate -> candidate.nested.mode = " safe ").accepted());
+        assertTrue(handle.updateAndSave(candidate -> candidate.database = " SQLITE ").accepted());
+        assertEquals("sqlite", handle.data().database);
         assertTrue(Files.readString(directory.resolve("normalization.json5")).contains("sqlite"));
-        holder.close();
+        handle.close();
     }
 
     @Test
@@ -159,36 +160,36 @@ class ConfigNormalizationTest {
         Files.createDirectories(directory);
         Files.writeString(directory.resolve("normalization.json5"),
             "{\"database\":\" MYSQL \",\"nested\":{\"mode\":\" fast \"},\"preserved\":\" cUsToM \"}");
-        ConfigHolder<Choices> holder = holder(directory);
-        assertEquals("mysql", holder.data().database);
-        assertEquals("FAST", holder.data().nested.mode);
-        assertEquals("cUsToM", holder.data().preserved);
-        holder.close();
+        ConfigHandle<Choices> handle = handle(directory);
+        assertEquals("mysql", handle.data().database);
+        assertEquals("FAST", handle.data().nested.mode);
+        assertEquals("cUsToM", handle.data().preserved);
+        handle.close();
     }
 
     @Test
     void explicitLoadNormalizesValuesAndFallbackReusesNormalizedDefaults(@TempDir Path directory)
         throws IOException {
-        try (ConfigHolder<Choices> holder = holder(directory)) {
+        try (ConfigHandle<Choices> handle = handle(directory)) {
             Path file = directory.resolve("normalization.json5");
             Files.writeString(file, "{\"database\":\" MYSQL \",\"nested\":{\"mode\":\" fast \"}}");
 
-            holder.load();
+            handle.load();
 
-            assertEquals("mysql", holder.data().database);
-            assertEquals("SAFE", holder.data().nested.mode);
-            assertEquals("FAST", holder.pending().orElseThrow().nested.mode);
+            assertEquals("mysql", handle.data().database);
+            assertEquals("SAFE", handle.data().nested.mode);
+            assertEquals("FAST", handle.pending().orElseThrow().nested.mode);
             Files.writeString(file, "{\"database\":\"postgres\"}");
 
-            holder.load();
+            handle.load();
 
-            assertEquals("sqlite", holder.data().database);
-            assertEquals("SAFE", holder.data().nested.mode);
+            assertEquals("sqlite", handle.data().database);
+            assertEquals("SAFE", handle.data().nested.mode);
         }
     }
 
-    private static ConfigHolder<Choices> holder(Path directory) {
-        return TestFixtures.holder(Choices.class, directory).label("mod").create();
+    private static ConfigHandle<Choices> handle(Path directory) {
+        return TestFixtures.handle(Choices.class, directory).label("mod").create();
     }
 
     @Config(name = "normalization")
@@ -212,7 +213,7 @@ class ConfigNormalizationTest {
     }
 
     static class Nested {
-        @Entry(restart = true)
+        @Property(restart = true)
         @AllowedValues(value = {"Fast", "Safe"}, normalize = UPPER_CASE)
         @Pattern("[A-Z]+")
         String mode = "Safe";

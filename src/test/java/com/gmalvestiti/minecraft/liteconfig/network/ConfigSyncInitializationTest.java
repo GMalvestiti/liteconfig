@@ -1,6 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,20 +23,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ConfigSyncInitializationTest {
 
     @Test
-    void startupActivatesExistingAndFutureHolders(@TempDir Path tempDir) throws Exception {
+    void startupActivatesExistingAndFutureHandles(@TempDir Path tempDir) throws Exception {
         ConfigRegistryIsolation.beforeGameStartup();
-        ConfigHolder<TestFixtures.SyncedConfig> early = holder(tempDir.resolve("early"));
+        assertFalse(ConfigSyncRegistry.runtimeAvailable());
+        ConfigHandle<TestFixtures.SyncedConfig> early = handle(tempDir.resolve("early"));
 
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
 
         TestSyncPlatform.reset();
 
+        assertTrue(ConfigSyncRegistry.runtimeAvailable());
         assertFalse(ServerConfigSync.beginHandshake(true).isEmpty());
 
         early.close();
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
 
-        ConfigHolder<TestFixtures.SyncedConfig> late = holder(tempDir.resolve("late"));
+        ConfigHandle<TestFixtures.SyncedConfig> late = handle(tempDir.resolve("late"));
         assertFalse(ServerConfigSync.beginHandshake(true).isEmpty());
 
         late.close();
@@ -46,7 +49,7 @@ class ConfigSyncInitializationTest {
     @Test
     void closingBeforeStartupRemovesPendingSyncRegistration(@TempDir Path tempDir) throws Exception {
         ConfigRegistryIsolation.beforeGameStartup();
-        ConfigHolder<TestFixtures.SyncedConfig> early = holder(tempDir);
+        ConfigHandle<TestFixtures.SyncedConfig> early = handle(tempDir);
 
         assertEquals(1, ConfigSyncRegistry.values().size());
         early.close();
@@ -55,17 +58,17 @@ class ConfigSyncInitializationTest {
         TestSyncPlatform.reset();
 
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
-        ConfigHolder<TestFixtures.SyncedConfig> replacement = holder(tempDir);
+        ConfigHandle<TestFixtures.SyncedConfig> replacement = handle(tempDir);
         assertFalse(ServerConfigSync.beginHandshake(true).isEmpty());
         replacement.close();
         assertTrue(ConfigSyncRegistry.values().isEmpty());
     }
 
     @Test
-    void initializingExistingClientAndInactiveWorldHoldersDoesNotAdvertiseThem(@TempDir Path tempDir) {
-        ConfigHolder<ClientConfig> client = TestFixtures.holder(ClientConfig.class, tempDir)
+    void initializingExistingClientAndInactiveWorldHandlesDoesNotAdvertiseThem(@TempDir Path tempDir) {
+        ConfigHandle<ClientConfig> client = TestFixtures.handle(ClientConfig.class, tempDir)
             .label("mod").create();
-        ConfigHolder<WorldConfig> world = TestFixtures.holder(WorldConfig.class, tempDir)
+        ConfigHandle<WorldConfig> world = TestFixtures.handle(WorldConfig.class, tempDir)
             .label("mod").create();
 
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
@@ -73,7 +76,7 @@ class ConfigSyncInitializationTest {
         assertFalse(world.isActive());
         ConfigRegistry.activateWorld(tempDir.resolve("world"));
         assertTrue(world.isActive());
-        assertEquals(java.util.Set.of("mod:" + WorldConfig.class.getName()),
+        assertEquals(Set.of("mod:" + WorldConfig.class.getName()),
             ServerConfigSync.beginHandshake(true).getFirst().hashes().keySet());
         ConfigRegistry.deactivateWorld();
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
@@ -81,8 +84,8 @@ class ConfigSyncInitializationTest {
         world.close();
     }
 
-    private static ConfigHolder<TestFixtures.SyncedConfig> holder(Path baseDir) {
-        return TestFixtures.holder(TestFixtures.SyncedConfig.class, baseDir)
+    private static ConfigHandle<TestFixtures.SyncedConfig> handle(Path baseDir) {
+        return TestFixtures.handle(TestFixtures.SyncedConfig.class, baseDir)
             .label("mod")
             .create();
     }

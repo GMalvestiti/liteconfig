@@ -56,6 +56,7 @@ public final class TestSyncPlatform {
         FakeClient replacement = new FakeClient(executor);
         replacement.remote = client.remote;
         replacement.identity = client.identity;
+        replacement.token = client.token;
         replacement.requests = client.requests;
         replacement.disconnects = client.disconnects;
         client = replacement;
@@ -89,6 +90,7 @@ public final class TestSyncPlatform {
 
     private static final class FakeClient extends CommonClientPlatform {
         private final Executor executor;
+        private Object token = new Object();
         private BooleanSupplier remote = () -> false;
         private Supplier<String> identity = () -> "test-server";
         private Consumer<ConfigSyncRequestC2SPacket> requests = ignored -> {};
@@ -103,7 +105,7 @@ public final class TestSyncPlatform {
             return remote.getAsBoolean() ? ConnectionType.REMOTE : ConnectionType.DISCONNECTED;
         }
         @Override public String connectionIdentity() { return idFor(identity.get()).toString(); }
-        @Override public Object connectionToken() { return this; }
+        @Override public Object connectionToken() { return token; }
         @Override public void request(ConfigSyncRequestC2SPacket packet) { requests.accept(packet); }
         @Override public void disconnect(TranslationKey reason) { disconnects.accept(reason); }
     }

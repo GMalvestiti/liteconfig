@@ -1,7 +1,7 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
@@ -29,9 +29,9 @@ class ConfigWorldSyncLifecycleTest {
         TestSyncPlatform.setManifestScheduler(() -> manifestSizes.add(
             ServerConfigSync.beginHandshake(false).stream().mapToInt(packet -> packet.hashes().size()).sum()));
 
-        try (ConfigHolder<FirstWorldConfig> first = TestFixtures.holder(FirstWorldConfig.class, directory)
+        try (ConfigHandle<FirstWorldConfig> first = TestFixtures.handle(FirstWorldConfig.class, directory)
             .label("mod").create();
-             ConfigHolder<SecondWorldConfig> second = TestFixtures.holder(SecondWorldConfig.class, directory)
+             ConfigHandle<SecondWorldConfig> second = TestFixtures.handle(SecondWorldConfig.class, directory)
                  .label("mod").create()) {
             ConfigRegistry.activateWorld(directory.resolve("world"));
             assertTrue(first.isActive());

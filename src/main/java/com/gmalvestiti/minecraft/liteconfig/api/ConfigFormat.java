@@ -1,20 +1,20 @@
 package com.gmalvestiti.minecraft.liteconfig.api;
 
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 
 /**
  * Selects the file format a config type uses on disk.
  *
  * <p>JSON5 and TOML have both first class support: the same config class, the same
- * {@link Entry} names, and the same comment text produce equivalent files. Switching
+ * {@link Property} names, and the same comment text produce equivalent files. Switching
  * between them is a one-word change on {@link Config#format()}:
  *
  * <pre>{@code
  * @Config(name = "mymod")                                // config/mymod/mymod.json5
  * public final class MyModConfig {
  *
- *     @Entry(comment = "Scale of the on-screen HUD.")
+ *     @Property(comment = "Scale of the on-screen HUD.")
  *     public int hudScale = 2;
  * }
  *

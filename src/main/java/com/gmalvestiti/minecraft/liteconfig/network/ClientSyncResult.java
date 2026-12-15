@@ -8,18 +8,18 @@ public record ClientSyncResult(
     TranslationKey disconnectReason
 ) {
 
-    static ClientSyncResult pending() {
+    public static ClientSyncResult pending() {
         return new ClientSyncResult(false, false, null);
     }
 
-    static ClientSyncResult completed(boolean restartRequired, TranslationKey disconnectReason) {
+    public static ClientSyncResult completed(boolean restartRequired, TranslationKey disconnectReason) {
         return new ClientSyncResult(
             true,
             restartRequired,
             restartRequired ? disconnectReason : null);
     }
 
-    static ClientSyncResult failed() {
+    public static ClientSyncResult failed() {
         return new ClientSyncResult(true, false, TranslationKey.SYNC_FAILED);
     }
 }

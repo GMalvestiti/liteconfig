@@ -1,6 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
@@ -44,8 +44,8 @@ class ConfigRegistryTest {
     void testSameConfigClassKeepsIndependentStateAcrossDirectories(@TempDir Path tempDir) {
         Path other = tempDir.resolve("other");
 
-        ConfigHolder<TestFixtures.SimpleConfig> here = holder(tempDir);
-        ConfigHolder<TestFixtures.SimpleConfig> there = holder(other);
+        ConfigHandle<TestFixtures.SimpleConfig> here = handle(tempDir);
+        ConfigHandle<TestFixtures.SimpleConfig> there = handle(other);
 
         assertNotSame(here, there);
         here.update(config -> config.value = 42);
@@ -56,8 +56,8 @@ class ConfigRegistryTest {
 
     @Test
     void testRegistersAConfigOnlyOnce(@TempDir Path tempDir) {
-        ConfigHolder<TestFixtures.SimpleConfig> first = holder(tempDir);
-        ConfigHolder<TestFixtures.SimpleConfig> second = holder(tempDir);
+        ConfigHandle<TestFixtures.SimpleConfig> first = handle(tempDir);
+        ConfigHandle<TestFixtures.SimpleConfig> second = handle(tempDir);
 
         assertSame(first, second);
         first.update(config -> config.value = 42);
@@ -87,17 +87,17 @@ class ConfigRegistryTest {
     }
 
     @Test
-    void testConcurrentCreationSharesOneRegistrationClosedByEitherHolder(@TempDir Path tempDir) throws Exception {
+    void testConcurrentCreationSharesOneRegistrationClosedByEitherHandle(@TempDir Path tempDir) throws Exception {
         ConcurrentRegistrationConfig.loads.set(0);
         ConcurrentRegistrationConfig.loading = new CountDownLatch(1);
         ConcurrentRegistrationConfig.finishLoading = new CountDownLatch(1);
-        AtomicReference<ConfigHolder<ConcurrentRegistrationConfig>> first = new AtomicReference<>();
-        AtomicReference<ConfigHolder<ConcurrentRegistrationConfig>> second = new AtomicReference<>();
+        AtomicReference<ConfigHandle<ConcurrentRegistrationConfig>> first = new AtomicReference<>();
+        AtomicReference<ConfigHandle<ConcurrentRegistrationConfig>> second = new AtomicReference<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         CountDownLatch secondStarted = new CountDownLatch(1);
         Thread firstThread = new Thread(() -> {
             try {
-                first.set(TestFixtures.holder(ConcurrentRegistrationConfig.class, tempDir)
+                first.set(TestFixtures.handle(ConcurrentRegistrationConfig.class, tempDir)
                     .label("mod").create());
             } catch (Throwable caught) {
                 failure.compareAndSet(null, caught);
@@ -106,7 +106,7 @@ class ConfigRegistryTest {
         Thread secondThread = new Thread(() -> {
             secondStarted.countDown();
             try {
-                second.set(TestFixtures.holder(ConcurrentRegistrationConfig.class, tempDir)
+                second.set(TestFixtures.handle(ConcurrentRegistrationConfig.class, tempDir)
                     .label("mod").create());
             } catch (Throwable caught) {
                 failure.compareAndSet(null, caught);
@@ -129,10 +129,10 @@ class ConfigRegistryTest {
             assertSame(first.get().data(), second.get().data());
 
             first.get().close();
-            assertEquals(ConfigError.HOLDER_CLOSED,
+            assertEquals(ConfigError.HANDLE_CLOSED,
                 assertThrows(LiteConfigException.class, second.get()::copy).error());
             second.get().close();
-            assertTrue(((Map<?, ?>) field(ConfigRegistry.class, null, "REGISTRATIONS")).isEmpty());
+            assertTrue(registrations().isEmpty());
         } finally {
             ConcurrentRegistrationConfig.finishLoading.countDown();
             firstThread.interrupt();
@@ -149,17 +149,17 @@ class ConfigRegistryTest {
     }
 
     @Test
-    void testClosingEitherHolderReleasesTheRegistration(@TempDir Path tempDir) {
-        ConfigHolder<TestFixtures.SimpleConfig> first = holder(tempDir);
-        ConfigHolder<TestFixtures.SimpleConfig> second = holder(tempDir);
+    void testClosingEitherHandleReleasesTheRegistration(@TempDir Path tempDir) {
+        ConfigHandle<TestFixtures.SimpleConfig> first = handle(tempDir);
+        ConfigHandle<TestFixtures.SimpleConfig> second = handle(tempDir);
         first.update(config -> config.value = 42);
 
         first.close();
-        assertEquals(ConfigError.HOLDER_CLOSED,
+        assertEquals(ConfigError.HANDLE_CLOSED,
             assertThrows(LiteConfigException.class, second::copy).error());
         second.close();
 
-        ConfigHolder<TestFixtures.SimpleConfig> reopened = holder(tempDir);
+        ConfigHandle<TestFixtures.SimpleConfig> reopened = handle(tempDir);
         assertNotSame(first, reopened);
         assertNotSame(second, reopened);
         assertEquals(1, reopened.data().value);
@@ -171,41 +171,40 @@ class ConfigRegistryTest {
 
     @Test
     void testSharedCloseClearsRegistriesButPreservesSavedFile(@TempDir Path tempDir) throws Exception {
-        ConfigHolder<TestFixtures.SimpleConfig> first = holder(tempDir);
-        ConfigHolder<TestFixtures.SimpleConfig> second = holder(tempDir);
+        ConfigHandle<TestFixtures.SimpleConfig> first = handle(tempDir);
+        ConfigHandle<TestFixtures.SimpleConfig> second = handle(tempDir);
         first.updateAndSave(state -> state.value = 17);
 
         first.close();
-        assertEquals(ConfigError.HOLDER_CLOSED,
+        assertEquals(ConfigError.HANDLE_CLOSED,
             assertThrows(LiteConfigException.class, second::copy).error());
         second.close();
         second.close();
 
-        assertTrue(((Map<?, ?>) field(ConfigRegistry.class, null, "REGISTRATIONS")).isEmpty());
-        Object ownership = field(ConfigRegistry.class, null, "OWNERSHIP");
-        assertTrue(((Map<?, ?>) field(ownership.getClass(), ownership, "owners")).isEmpty());
+        assertTrue(registrations().isEmpty());
+        assertTrue(fileOwners().isEmpty());
         assertTrue(Files.exists(tempDir.resolve("simple.json5")));
-        try (ConfigHolder<TestFixtures.SimpleConfig> reopened = holder(tempDir)) {
+        try (ConfigHandle<TestFixtures.SimpleConfig> reopened = handle(tempDir)) {
             assertEquals(17, reopened.data().value);
         }
     }
 
     @Test
-    void testReleaseFailureStillDropsHolderAndFileOwnership(@TempDir Path tempDir) throws Exception {
+    void testReleaseFailureStillDropsHandleAndFileOwnership(@TempDir Path tempDir) throws Exception {
         RuntimeException raised = new IllegalStateException("manifest refresh failed");
-        ConfigHolder<TestFixtures.SyncedConfig> holder = TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SyncedConfig> handle = TestFixtures.handle(TestFixtures.SyncedConfig.class, tempDir)
             .label("mod").create();
-        TestFixtures.SyncedConfig published = holder.data();
+        TestFixtures.SyncedConfig published = handle.data();
         TestSyncPlatform.setManifestScheduler(() -> { throw raised; });
 
-        assertSame(raised, assertThrows(IllegalStateException.class, holder::close));
-        assertTrue(((Map<?, ?>) field(ConfigRegistry.class, null, "REGISTRATIONS")).isEmpty());
-        assertEquals(ConfigError.HOLDER_CLOSED,
-            assertThrows(LiteConfigException.class, holder::metadata).error());
-        assertSame(published, holder.data());
+        assertSame(raised, assertThrows(IllegalStateException.class, handle::close));
+        assertTrue(registrations().isEmpty());
+        assertEquals(ConfigError.HANDLE_CLOSED,
+            assertThrows(LiteConfigException.class, handle::metadata).error());
+        assertSame(published, handle.data());
 
         TestSyncPlatform.setManifestScheduler(() -> {});
-        try (ConfigHolder<ReplacementConfig> replacement = TestFixtures.holder(ReplacementConfig.class, tempDir)
+        try (ConfigHandle<ReplacementConfig> replacement = TestFixtures.handle(ReplacementConfig.class, tempDir)
             .label("mod").create()) {
             assertEquals(1, replacement.data().value);
         }
@@ -215,21 +214,29 @@ class ConfigRegistryTest {
     void testFinalCloseReleasesImmediatelyOnTheCallingGameThread(@TempDir Path tempDir) throws Exception {
         Thread gameThread = Thread.currentThread();
         AtomicInteger releases = new AtomicInteger();
-        ConfigHolder<TestFixtures.SyncedConfig> holder = TestFixtures.holder(TestFixtures.SyncedConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SyncedConfig> handle = TestFixtures.handle(TestFixtures.SyncedConfig.class, tempDir)
             .label("mod").create();
         TestSyncPlatform.setManifestScheduler(() -> {
             assertSame(gameThread, Thread.currentThread());
             releases.incrementAndGet();
         });
-        TestFixtures.SyncedConfig published = holder.data();
+        TestFixtures.SyncedConfig published = handle.data();
 
-        holder.close();
+        handle.close();
 
         assertEquals(1, releases.get());
-        assertTrue(((Map<?, ?>) field(ConfigRegistry.class, null, "REGISTRATIONS")).isEmpty());
+        assertTrue(registrations().isEmpty());
+        assertTrue(fileOwners().isEmpty());
+        assertSame(published, handle.data());
+    }
+
+    private static Map<?, ?> registrations() throws ReflectiveOperationException {
+        return (Map<?, ?>) field(ConfigRegistry.class, null, "REGISTRATIONS");
+    }
+
+    private static Map<?, ?> fileOwners() throws ReflectiveOperationException {
         Object ownership = field(ConfigRegistry.class, null, "OWNERSHIP");
-        assertTrue(((Map<?, ?>) field(ownership.getClass(), ownership, "owners")).isEmpty());
-        assertSame(published, holder.data());
+        return (Map<?, ?>) field(ownership.getClass(), ownership, "owners");
     }
 
     private static Object field(Class<?> type, Object target, String name) throws ReflectiveOperationException {
@@ -279,8 +286,8 @@ class ConfigRegistryTest {
         ConfigRegistry.release(existing);
     }
 
-    private static ConfigHolder<TestFixtures.SimpleConfig> holder(Path baseDirectory) {
-        return TestFixtures.holder(TestFixtures.SimpleConfig.class, baseDirectory)
+    private static ConfigHandle<TestFixtures.SimpleConfig> handle(Path baseDirectory) {
+        return TestFixtures.handle(TestFixtures.SimpleConfig.class, baseDirectory)
             .label("mod")
             .create();
     }

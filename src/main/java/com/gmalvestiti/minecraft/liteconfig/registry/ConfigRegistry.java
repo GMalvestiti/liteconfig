@@ -1,11 +1,10 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
-import com.gmalvestiti.minecraft.liteconfig.metadata.DeclaredConfig;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.DeclaredConfig;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
-import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncRegistry;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,7 +20,6 @@ public final class ConfigRegistry {
 
     private static final Map<RegistrationKey, RegistrationSlot> REGISTRATIONS = new HashMap<>();
     private static final ConfigFileOwnership OWNERSHIP = new ConfigFileOwnership();
-
     private static final Object REGISTRY_LOCK = new Object();
     private static volatile Path activeWorldRoot;
     private static long worldVersion;
@@ -63,6 +61,20 @@ public final class ConfigRegistry {
         return create(type, scope, normalizedBaseDirectory, key, slot);
     }
 
+    public static void release(RegisteredConfig<?> registration) {
+        if (registration != null) {
+            registration.access().close();
+        }
+    }
+
+    public static void activateWorld(Path worldRoot) {
+        switchWorld(Objects.requireNonNull(worldRoot, "worldRoot").toAbsolutePath().normalize());
+    }
+
+    public static void deactivateWorld() {
+        switchWorld(null);
+    }
+
     private static void loadConfigClass(Class<?> type, ConfigScope scope, RegistrationKey key) {
         if (DeclaredConfig.of(type).type() == null) {
             throw scope.exception(ConfigError.MISSING_CONFIG_MARKER, type.getName());
@@ -91,10 +103,8 @@ public final class ConfigRegistry {
     ) {
         RegisteredConfig<T> created = null;
         try {
-            created = RegisteredConfig.create(type, scope, baseDirectory, OWNERSHIP,
-                registration -> applyWorldContext(registration, false));
-
-            ConfigSyncRegistry.register(created);
+            created = RegistrationFactory.create(type, scope, baseDirectory, OWNERSHIP,
+                registration -> applyWorldContext(registration, false), ConfigRegistry::unregister);
 
             Path worldRoot;
             do {
@@ -138,16 +148,8 @@ public final class ConfigRegistry {
         }
     }
 
-    public static void activateWorld(Path worldRoot) {
-        switchWorld(Objects.requireNonNull(worldRoot, "worldRoot").toAbsolutePath().normalize());
-    }
-
-    public static void deactivateWorld() {
-        switchWorld(null);
-    }
-
     private static void switchWorld(Path worldRoot) {
-        List<RegisteredConfig<?>> registrations;
+        List<RegisteredConfig<?>> liveRegistrations;
         long version;
 
         synchronized (REGISTRY_LOCK) {
@@ -157,11 +159,11 @@ public final class ConfigRegistry {
 
             activeWorldRoot = worldRoot;
             version = ++worldVersion;
-            registrations = registrations();
+            liveRegistrations = registrations();
         }
 
         try {
-            for (RegisteredConfig<?> registration : registrations) {
+            for (RegisteredConfig<?> registration : liveRegistrations) {
                 applyWorldContext(registration, true);
             }
         } catch (RuntimeException | Error failure) {
@@ -172,15 +174,15 @@ public final class ConfigRegistry {
                 }
 
                 Set<RegisteredConfig<?>> known = Collections.newSetFromMap(new IdentityHashMap<>());
-                known.addAll(registrations);
+                known.addAll(liveRegistrations);
                 for (RegisteredConfig<?> registration : registrations()) {
                     if (known.add(registration)) {
-                        registrations.add(registration);
+                        liveRegistrations.add(registration);
                     }
                 }
             }
 
-            for (RegisteredConfig<?> registration : registrations) {
+            for (RegisteredConfig<?> registration : liveRegistrations) {
                 try {
                     applyWorldContext(registration, true);
                 } catch (RuntimeException | Error cleanupFailure) {
@@ -193,13 +195,13 @@ public final class ConfigRegistry {
     }
 
     private static List<RegisteredConfig<?>> registrations() {
-        List<RegisteredConfig<?>> registrations = new ArrayList<>();
+        List<RegisteredConfig<?>> liveRegistrations = new ArrayList<>();
         for (RegistrationSlot slot : REGISTRATIONS.values()) {
             if (slot.value() != null) {
-                registrations.add(slot.value());
+                liveRegistrations.add(slot.value());
             }
         }
-        return registrations;
+        return liveRegistrations;
     }
 
     private static void applyWorldContext(RegisteredConfig<?> registration, boolean notify) {
@@ -211,13 +213,7 @@ public final class ConfigRegistry {
         } while (!Objects.equals(worldRoot, activeWorldRoot));
     }
 
-    public static void release(RegisteredConfig<?> registration) {
-        if (registration != null) {
-            registration.access().close();
-        }
-    }
-
-    static void unregister(RegisteredConfig<?> registration) {
+    private static void unregister(RegisteredConfig<?> registration) {
         RegistrationKey key = RegistrationKey.of(
             registration.model().type(), registration.pathResolver().baseDirectory());
 
@@ -228,15 +224,9 @@ public final class ConfigRegistry {
                     REGISTRATIONS.remove(key, slot);
                 }
             } finally {
-                try {
-                    registration.model().listeners().close();
-                } finally {
-                    registration.pathResolver().close();
-                }
+                registration.releaseOwnedResources();
             }
         }
-
-        ConfigSyncRegistry.unregister(registration);
     }
 
     private static void rejectBlockingNestedCreation(Class<?> type, ConfigScope scope) {

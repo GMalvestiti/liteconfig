@@ -1,5 +1,7 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal.FileTransaction;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal.JournalFile;
 import com.google.common.base.Utf8;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
@@ -9,18 +11,19 @@ public final class ConfigSyncProtocol {
 
     public static final int ENTRIES_PER_PACKET = 64;
     public static final int HASH_BYTES = 32;
-    static final int MAX_ID_BYTES = 512;
-    static final int MAX_PACKET_BYTES = 1_000_000;
+    public static final int MAX_ID_BYTES = 512;
+    static final int MAX_PACKET_BYTES = JournalFile.MAX_RESTART_CACHE_BYTES + 4_096;
     public static final int MAX_CONFIG_BYTES = MAX_PACKET_BYTES - 4_096;
     public static final int MAX_VALUE_BYTES = MAX_CONFIG_BYTES;
     public static final int MAX_MANIFEST_ENTRIES = 8_192;
-    public static final int MAX_TRANSACTION_ENTRIES = 8_192;
+    public static final int MAX_TRANSACTION_ENTRIES = FileTransaction.MAX_PARTICIPANTS / 2;
     public static final int MAX_TRANSACTION_BYTES = 32 * 1_024 * 1_024;
     public static final int MAX_PENDING_TRANSACTIONS = 16;
     public static final int MAX_TRANSACTION_PACKETS =
         (MAX_TRANSACTION_ENTRIES + ENTRIES_PER_PACKET - 1) / ENTRIES_PER_PACKET;
 
-    private ConfigSyncProtocol() {}
+    private ConfigSyncProtocol() {
+    }
 
     public static int readSize(ByteBuf buffer, int maximum, String label) {
         int size = ByteBufCodecs.VAR_INT.decode(buffer);

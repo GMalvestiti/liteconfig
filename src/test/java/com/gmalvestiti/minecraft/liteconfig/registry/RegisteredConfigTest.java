@@ -4,7 +4,7 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
@@ -63,7 +63,7 @@ class RegisteredConfigTest {
         assertEquals("mod", registration.model().scope().label());
         assertNotNull(registration.engine());
         assertNotNull(registration.guard());
-        assertNotNull(registration.holderEvents());
+        assertNotNull(registration.handleEvents());
         assertNotNull(registration.exceptionHandler());
         assertNotNull(registration.state().published());
         assertEquals(ConfigType.SERVER, registration.pathResolver().type());
@@ -100,9 +100,9 @@ class RegisteredConfigTest {
     }
 
     @Test
-    void testBuildingThroughThePublicApiProducesAWorkingHolder(@TempDir Path tempDir) {
+    void testBuildingThroughThePublicApiProducesAWorkingHandle(@TempDir Path tempDir) {
         assertNotNull(
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .create());
     }

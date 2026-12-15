@@ -1,6 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
@@ -27,24 +27,24 @@ class ConfigRegistryInitializationTest {
     private static CountDownLatch constructorsEntered;
 
     @Test
-    void staticHolderCanInitializeItsOwnConfigBeforeRuntimeStartup(@TempDir Path tempDir) throws Exception {
+    void staticHandleCanInitializeItsOwnConfigBeforeRuntimeStartup(@TempDir Path tempDir) throws Exception {
         ConfigRegistryIsolation.beforeGameStartup();
         directory = tempDir;
 
-        try (ConfigHolder<StaticFirstConfig> holder = StaticFirstConfig.HOLDER) {
-            assertEquals(7, holder.data().value);
-            assertSame(holder, holder(StaticFirstConfig.class));
+        try (ConfigHandle<StaticFirstConfig> handle = StaticFirstConfig.HANDLE) {
+            assertEquals(7, handle.data().value);
+            assertSame(handle, handle(StaticFirstConfig.class));
         }
     }
 
     @Test
-    void externalCreationSharesTheHolderCreatedByAStaticInitializer(@TempDir Path tempDir) throws Exception {
+    void externalCreationSharesTheHandleCreatedByAStaticInitializer(@TempDir Path tempDir) throws Exception {
         ConfigRegistryIsolation.beforeGameStartup();
         directory = tempDir;
 
-        try (ConfigHolder<ExternalFirstConfig> holder = holder(ExternalFirstConfig.class)) {
-            assertSame(holder, ExternalFirstConfig.HOLDER);
-            assertEquals(9, holder.data().value);
+        try (ConfigHandle<ExternalFirstConfig> handle = handle(ExternalFirstConfig.class)) {
+            assertSame(handle, ExternalFirstConfig.HANDLE);
+            assertEquals(9, handle.data().value);
         }
     }
 
@@ -53,44 +53,40 @@ class ConfigRegistryInitializationTest {
         directory = tempDir;
 
         ExceptionInInitializerError failure = assertThrows(ExceptionInInitializerError.class,
-            () -> holder(FailedConfig.class));
+            () -> handle(FailedConfig.class));
         assertEquals("static initialization failed", failure.getCause().getMessage());
-        var registrations = ConfigRegistry.class.getDeclaredField("REGISTRATIONS");
-        registrations.setAccessible(true);
-        assertTrue(((Map<?, ?>) registrations.get(null)).isEmpty());
+        assertTrue(registrations().isEmpty());
     }
 
     @Test
     void unannotatedTypesStillReportTheMissingConfigMarker(@TempDir Path tempDir) {
         directory = tempDir;
 
-        LiteConfigException failure = assertThrows(LiteConfigException.class, () -> holder(int.class));
+        LiteConfigException failure = assertThrows(LiteConfigException.class, () -> handle(int.class));
         assertEquals(ConfigError.MISSING_CONFIG_MARKER, failure.error());
     }
 
     @Test
-    void mutuallyDependentStaticHoldersFailInsteadOfDeadlocking(@TempDir Path tempDir) throws Exception {
+    void mutuallyDependentStaticHandlesFailInsteadOfDeadlocking(@TempDir Path tempDir) throws Exception {
         ConfigRegistryIsolation.beforeGameStartup();
         directory = tempDir;
         constructorsEntered = new CountDownLatch(2);
         AtomicReference<Throwable> firstFailure = new AtomicReference<>();
         AtomicReference<Throwable> secondFailure = new AtomicReference<>();
-        Thread first = thread("first-static-holder", firstFailure, () -> holder(FirstDependentConfig.class));
-        Thread second = thread("second-static-holder", secondFailure, () -> holder(SecondDependentConfig.class));
+        Thread first = thread("first-static-handle", firstFailure, () -> handle(FirstDependentConfig.class));
+        Thread second = thread("second-static-handle", secondFailure, () -> handle(SecondDependentConfig.class));
 
         first.start();
         second.start();
         first.join(5000);
         second.join(5000);
 
-        assertFalse(first.isAlive(), "the first static holder must not deadlock");
-        assertFalse(second.isAlive(), "the second static holder must not deadlock");
+        assertFalse(first.isAlive(), "the first static handle must not deadlock");
+        assertFalse(second.isAlive(), "the second static handle must not deadlock");
         assertNotNull(firstFailure.get());
         assertNotNull(secondFailure.get());
         assertTrue(isNestedCreationFailure(firstFailure.get()) || isNestedCreationFailure(secondFailure.get()));
-        var registrations = ConfigRegistry.class.getDeclaredField("REGISTRATIONS");
-        registrations.setAccessible(true);
-        assertTrue(((Map<?, ?>) registrations.get(null)).isEmpty());
+        assertTrue(registrations().isEmpty());
     }
 
     @Test
@@ -100,13 +96,13 @@ class ConfigRegistryInitializationTest {
         directory = tempDir;
         initializing = new CountDownLatch(1);
         finishInitialization = new CountDownLatch(1);
-        AtomicReference<ConfigHolder<ConcurrentConfig>> staticHolder = new AtomicReference<>();
-        AtomicReference<ConfigHolder<ConcurrentConfig>> externalHolder = new AtomicReference<>();
+        AtomicReference<ConfigHandle<ConcurrentConfig>> staticHandle = new AtomicReference<>();
+        AtomicReference<ConfigHandle<ConcurrentConfig>> externalHandle = new AtomicReference<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Thread initializer = thread("config-static-initializer", failure,
-            () -> staticHolder.set(ConcurrentConfig.HOLDER));
+            () -> staticHandle.set(ConcurrentConfig.HANDLE));
         Thread creator = thread("config-external-creator", failure,
-            () -> externalHolder.set(holder(ConcurrentConfig.class)));
+            () -> externalHandle.set(handle(ConcurrentConfig.class)));
 
         initializer.start();
         try {
@@ -126,7 +122,7 @@ class ConfigRegistryInitializationTest {
                     }
                 }
                 assertTrue(initializingClass);
-                try (ConfigHolder<TestFixtures.SimpleConfig> unrelated = holder(TestFixtures.SimpleConfig.class)) {
+                try (ConfigHandle<TestFixtures.SimpleConfig> unrelated = handle(TestFixtures.SimpleConfig.class)) {
                     assertEquals(1, unrelated.data().value);
                 }
             });
@@ -136,16 +132,22 @@ class ConfigRegistryInitializationTest {
             creator.join(5000);
         }
 
-        assertFalse(initializer.isAlive(), "static holder initialization must finish");
+        assertFalse(initializer.isAlive(), "static handle initialization must finish");
         assertFalse(creator.isAlive(), "external creation must finish");
         assertNull(failure.get());
-        assertSame(staticHolder.get(), externalHolder.get());
-        assertEquals(11, externalHolder.get().data().value);
-        externalHolder.get().close();
+        assertSame(staticHandle.get(), externalHandle.get());
+        assertEquals(11, externalHandle.get().data().value);
+        externalHandle.get().close();
     }
 
-    private static <T> ConfigHolder<T> holder(Class<T> type) {
-        return TestFixtures.holder(type, directory).label("init-test").create();
+    private static <T> ConfigHandle<T> handle(Class<T> type) {
+        return TestFixtures.handle(type, directory).label("init-test").create();
+    }
+
+    private static Map<?, ?> registrations() throws ReflectiveOperationException {
+        var registrationsField = ConfigRegistry.class.getDeclaredField("REGISTRATIONS");
+        registrationsField.setAccessible(true);
+        return (Map<?, ?>) registrationsField.get(null);
     }
 
     private static Thread thread(String name, AtomicReference<Throwable> failure, Runnable work) {
@@ -181,26 +183,26 @@ class ConfigRegistryInitializationTest {
 
     @Config(name = "static-first")
     public static class StaticFirstConfig {
-        public static final ConfigHolder<StaticFirstConfig> HOLDER = holder(StaticFirstConfig.class);
+        public static final ConfigHandle<StaticFirstConfig> HANDLE = handle(StaticFirstConfig.class);
         public int value = 7;
     }
 
     @Config(name = "external-first")
     public static class ExternalFirstConfig {
-        public static final ConfigHolder<ExternalFirstConfig> HOLDER;
+        public static final ConfigHandle<ExternalFirstConfig> HANDLE;
         static {
-            HOLDER = holder(ExternalFirstConfig.class);
+            HANDLE = handle(ExternalFirstConfig.class);
         }
         public int value = 9;
     }
 
     @Config(name = "concurrent-initialization")
     public static class ConcurrentConfig {
-        public static final ConfigHolder<ConcurrentConfig> HOLDER;
+        public static final ConfigHandle<ConcurrentConfig> HANDLE;
         static {
             initializing.countDown();
             await(finishInitialization);
-            HOLDER = holder(ConcurrentConfig.class);
+            HANDLE = handle(ConcurrentConfig.class);
         }
         public int value = 11;
     }
@@ -217,25 +219,25 @@ class ConfigRegistryInitializationTest {
 
     @Config(name = "first-dependent")
     public static class FirstDependentConfig {
-        public static final ConfigHolder<FirstDependentConfig> HOLDER = holder(FirstDependentConfig.class);
+        public static final ConfigHandle<FirstDependentConfig> HANDLE = handle(FirstDependentConfig.class);
         public int value = 1;
 
         public FirstDependentConfig() {
             constructorsEntered.countDown();
             await(constructorsEntered);
-            holder(SecondDependentConfig.class);
+            handle(SecondDependentConfig.class);
         }
     }
 
     @Config(name = "second-dependent")
     public static class SecondDependentConfig {
-        public static final ConfigHolder<SecondDependentConfig> HOLDER = holder(SecondDependentConfig.class);
+        public static final ConfigHandle<SecondDependentConfig> HANDLE = handle(SecondDependentConfig.class);
         public int value = 2;
 
         public SecondDependentConfig() {
             constructorsEntered.countDown();
             await(constructorsEntered);
-            holder(FirstDependentConfig.class);
+            handle(FirstDependentConfig.class);
         }
     }
 }

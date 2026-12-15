@@ -1,14 +1,15 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
 import com.google.common.hash.Hashing;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncHandshakeS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
@@ -47,25 +48,25 @@ class HashFirstSyncTest {
     }
 
     @Test
-    void equalLocalHashLocksTheHolderWithoutRequestingPayloadOrWritingPreferences(@TempDir Path directory)
+    void equalLocalHashLocksTheHandleWithoutRequestingPayloadOrWritingPreferences(@TempDir Path directory)
         throws Exception {
         RegisteredConfig<Rules> config = create(Rules.class, directory);
-        ConfigHolder<Rules> holder = config.access();
+        ConfigHandle<Rules> handle = config.access();
         Path file = directory.resolve("hash-rules.json5");
         String before = Files.readString(file);
         AtomicInteger events = new AtomicInteger();
-        holder.onUpdate(value -> events.incrementAndGet());
+        handle.onUpdate(value -> events.incrementAndGet());
 
         advertise(config.model().syncId(), SyncedConfig.of(config).cachedSnapshot().data());
 
         assertTrue(requests.isEmpty());
         assertTrue(config.state().remoteActive());
-        assertFalse(holder.update(value -> value.shared = 99).accepted());
+        assertFalse(handle.update(value -> value.shared = 99).accepted());
         assertEquals(before, Files.readString(file));
         assertEquals(0, events.get());
         ClientConfigSync.resetClientConnection();
         assertFalse(config.state().remoteActive());
-        assertTrue(holder.update(value -> value.shared = 2).accepted());
+        assertTrue(handle.update(value -> value.shared = 2).accepted());
     }
 
     @Test
@@ -92,7 +93,7 @@ class HashFirstSyncTest {
     }
 
     @Test
-    void persistedSnapshotCanBeReusedAfterHolderRecreationWithoutARequest(@TempDir Path directory) {
+    void persistedSnapshotCanBeReusedAfterHandleRecreationWithoutARequest(@TempDir Path directory) {
         RegisteredConfig<Rules> first = create(Rules.class, directory);
         ConfigBytes remote = encode(first, value -> value.shared = 9);
         assertNull(ClientConfigSync.receivePayload(
@@ -216,7 +217,7 @@ class HashFirstSyncTest {
 
     @Config(name = "world-rules", type = ConfigType.WORLD, sync = SyncMode.ENABLED)
     static class WorldRules {
-        @Entry(restart = true)
+        @Property(restart = true)
         int restart = 5;
     }
 
@@ -243,7 +244,7 @@ class HashFirstSyncTest {
     @Config(name = "strict-world-rules", type = ConfigType.WORLD, sync = SyncMode.ENABLED,
         restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
     static class StrictWorldRules {
-        @Entry(restart = true)
+        @Property(restart = true)
         int restart = 5;
     }
 
@@ -267,10 +268,10 @@ class HashFirstSyncTest {
         }
     }
 
-    @Config(name = "strict-server-rules", sync = SyncMode.ENABLED,
+    @Config(name = "strict-server-rules", sync = SyncMode.ENABLED, overrideOnSync = false,
         restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
     static class StrictServerRules {
-        @Entry(restart = true)
+        @Property(restart = true)
         int restart = 5;
     }
 
@@ -291,14 +292,14 @@ class HashFirstSyncTest {
         ClientConfigSync.receiveHandshake(new ConfigSyncHandshakeS2CPacket(true, TestSyncPlatform.serverId(), Map.of(id, hash)));
     }
 
-    @Config(name = "hash-rules", sync = SyncMode.ENABLED)
+    @Config(name = "hash-rules", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class Rules {
         public int shared = 1;
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         public String local = "local";
     }
 
-    @Config(name = "counted-hash-rules", sync = SyncMode.ENABLED)
+    @Config(name = "counted-hash-rules", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class CountedRules {
         public Counted value = new Counted(1);
     }

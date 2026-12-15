@@ -264,7 +264,7 @@ public final class ConfigCodecRegistry {
         if (plannedTypes.contains(type)) {
             throw new IllegalStateException(
                 "A config codec for " + type.getTypeName()
-                    + " must be registered before a holder plans fields of that type");
+                    + " must be registered before a handle plans fields of that type");
         }
     }
 

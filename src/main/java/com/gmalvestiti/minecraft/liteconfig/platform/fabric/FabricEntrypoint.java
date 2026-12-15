@@ -2,8 +2,9 @@ package com.gmalvestiti.minecraft.liteconfig.platform.fabric;
 
 //? if fabric {
 import com.gmalvestiti.minecraft.liteconfig.platform.CommonServerPlatform;
-import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncRegistry;
-import com.gmalvestiti.minecraft.liteconfig.network.ServerConfigSync;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal.JournalRecovery;
+import com.gmalvestiti.minecraft.liteconfig.platform.Platform;
+import com.gmalvestiti.minecraft.liteconfig.shared.LiteConfigPaths;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncHandshakeS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
@@ -17,6 +18,8 @@ public class FabricEntrypoint implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        JournalRecovery.recoverAll(LiteConfigPaths.root(Platform.getConfigDir()));
+
         PayloadTypeRegistry.clientboundPlay().register(
             ConfigSyncHandshakeS2CPacket.TYPE, ConfigSyncHandshakeS2CPacket.STREAM_CODEC);
 
@@ -26,15 +29,8 @@ public class FabricEntrypoint implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(
             ConfigSyncS2CPacket.TYPE, ConfigSyncS2CPacket.STREAM_CODEC);
 
-        ServerPlayNetworking.registerGlobalReceiver(ConfigSyncRequestC2SPacket.TYPE, (request, context) -> {
-            if (!ServerConfigSync.isCurrentServer(context.server())) {
-                return;
-            }
-
-            for (ConfigSyncS2CPacket payload : ServerConfigSync.payloadsFor(request)) {
-                ServerPlayNetworking.send(context.player(), payload);
-            }
-        });
+        ServerPlayNetworking.registerGlobalReceiver(ConfigSyncRequestC2SPacket.TYPE,
+            (request, context) -> CommonServerPlatform.syncRequested(context.server(), context.player(), request));
 
         ServerLifecycleEvents.SERVER_STARTING.register(
             server -> CommonServerPlatform.starting(new FabricServerPlatform(server)));
@@ -43,16 +39,8 @@ public class FabricEntrypoint implements ModInitializer {
 
         ServerLifecycleEvents.SERVER_STOPPED.register(CommonServerPlatform::stopped);
 
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, joinedServer) -> {
-            if (!ServerConfigSync.isCurrentServer(joinedServer)
-                || !ServerPlayNetworking.canSend(handler.getPlayer(), ConfigSyncHandshakeS2CPacket.TYPE)) {
-                return;
-            }
-
-            for (ConfigSyncHandshakeS2CPacket payload : ServerConfigSync.beginHandshake(true)) {
-                ServerPlayNetworking.send(handler.getPlayer(), payload);
-            }
-        });
+        ServerPlayConnectionEvents.JOIN.register(
+            (handler, sender, server) -> CommonServerPlatform.playerJoined(server, handler.getPlayer()));
     }
 }
 //?}

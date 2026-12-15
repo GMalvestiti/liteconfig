@@ -1,26 +1,58 @@
-# Lite Config
+<div align="center">
 
-Lite Config is a JSON5/TOML configuration library for Minecraft mods on Fabric and NeoForge. Annotate any Java class with @Config and pass it to a builder to get a ConfigHolder that automatically manages file resolution, safe I/O, lifecycle events, sync, and more.
+<h1><img src="https://gitlab.com/GMalvestiti/liteconfig/-/raw/main/src/main/resources/assets/liteconfig/icon.png" alt="Lite Config logo" width="128"><br>Lite Config</h1>
 
-**Features:**
-* **Files:** Read and write JSON5 or TOML, with defaults and recovery from damaged files.
-* **Updates:** Validate changes and provide copies when you need to edit config data.
-* **Flexible reads:** Read the current config from any thread.
-* **Ownership:** Choose client/server settings or world-owned settings.
-* **Opt-In Network Sync:** Automatically synchronizes marked configs or individual fields from server to client.
-* **Restart settings:** CLIENT changes wait for game startup; WORLD changes apply when that world loads again; SERVER restart settings take effect after a game restart.
-* **Custom Update API:** `update` and `updateAndSave` return an `UpdateResult` with acceptance status and validation violations.
-* **Failure Policies:** Granular control over read, write, and update errors, from graceful fallbacks to strict exceptions.
-* **Lifecycle Events and Hooks:** Synchronous load, save, and update events, plus config-level normalization and validation hooks.
-* **Declared constraints:** Enforces numeric bounds, string patterns, and collection sizes, and more via annotations on load/update.
-* **Runtime Metadata:** Access every field's path, type, default, comment, translation key, and constraints at runtime.
-* **Version Migrations:** Uses stamped file revisions to upgrade older configs step-by-step without losing player data.
-* **Persistence Control:** Fully customize file paths, field names, automated comments, and ignored fields.
+[![Maven Central](https://img.shields.io/maven-central/v/com.gmalvestiti.minecraft/liteconfig-fabric?label=Maven%20Central&color=4c5469)](https://central.sonatype.com/namespace/com.gmalvestiti.minecraft)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21%20%E2%80%93%20latest-62b47a)
+![Fabric](https://img.shields.io/badge/Fabric-supported-dbd0b4)
+![NeoForge](https://img.shields.io/badge/NeoForge-supported-d7742f)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2f3542)](LICENSE.md)
 
-**Outside Lite Config's Scope (yet):**
-* **Config Screen:** Lite Config is a data-layer solution and doesn't render config screens by itself, allowing you to pair it with any UI library or custom screens.
+[Wiki](https://gitlab.com/GMalvestiti/liteconfig/-/wikis/home) · [Setup](https://gitlab.com/GMalvestiti/liteconfig/-/wikis/Setup) · [Quickstart](https://gitlab.com/GMalvestiti/liteconfig/-/wikis/Quickstart) · [Full Example](https://gitlab.com/GMalvestiti/liteconfig/-/wikis/Full-Configuration-Example)
 
-**Documentation:** [Wiki](https://github.com/GMalvestiti/liteconfig/wiki)
+</div>
+
+Lite Config turns a plain Java class into a JSON5 or TOML config file. It handles loading,
+validation, saving, migrations, and server sync, so your mod only reads the values.
+
+```java
+@Config(name = "mymod", type = ConfigType.CLIENT, format = ConfigFormat.JSON)
+public final class MyModConfig {
+    @Property(comment = "Scale of the HUD overlay.")
+    @Range(min = 1, max = 4)
+    public int hudScale = 2;
+
+    public boolean showHints = true;
+}
+
+ConfigHandle<MyModConfig> CONFIG = LiteConfig.handle(MyModConfig.class).label("mymod").create();
+int scale = CONFIG.data().hudScale;
+```
+
+```json5
+// config/mymod.json5
+{
+  // Scale of the HUD overlay.
+  "hudScale": 2,
+  "showHints": true,
+}
+```
+
+## Features
+
+| | |
+|---|---|
+| **JSON5 or TOML** | Defaults, generated comments, custom paths and names, and recovery from damaged files. |
+| **Validation** | `@Range`, `@Pattern`, `@Length`, `@AllowedValues`, and more, plus normalization and validation hooks. Rejected operations list every violation. |
+| **Fast reads** | `data()` is lock-free from any thread. Use `copy()` when you need an isolated instance. |
+| **Opt-in sync** | The server sends marked configs, or single properties, to clients. |
+| **Client, server, or world** | Choose who owns each config, including settings that apply only after a restart. |
+| **Migrations** | Versioned files upgrade step by step without losing player data. |
+| **Failure policies** | Fall back or fail fast, separately for reads, writes, and updates. |
+| **Events and metadata** | Load, save, and update events, plus each field's path, type, default, comment, listener, and translation key at runtime. |
+
+Lite Config is the data layer only. It doesn't draw a config screen (yet), so you can pair it with any
+UI library or your own screens.
 
 ## Setup
 
@@ -36,9 +68,9 @@ Version numbers include both the Lite Config version and the Minecraft target:
 
 | Minecraft | Lite Config |
 |---|---|
-| `1.21`-`1.21.10` | `1.3.0-1.21` |
-| `1.21.11` | `1.3.0-1.21.11` |
-| `26.1`-`latest` | `1.3.0-26.1` |
+| `1.21`-`1.21.10` | `1.4.0-1.21` |
+| `1.21.11` | `1.4.0-1.21.11` |
+| `26.1`-`latest` | `1.4.0-26.1` |
 
 The examples below use the `1.21` build.
 
@@ -51,7 +83,7 @@ repositories {
 }
 
 dependencies {
-    modImplementation 'com.gmalvestiti.minecraft:liteconfig-fabric:1.3.0-1.21'
+    modImplementation 'com.gmalvestiti.minecraft:liteconfig-fabric:1.4.0-1.21'
 }
 ```
 
@@ -60,7 +92,7 @@ Declare the dependency in `fabric.mod.json` so Fabric refuses to load the mod wi
 ```json
 {
     "depends": {
-        "liteconfig": ">=1.3.0-1.21"
+        "liteconfig": ">=1.4.0-1.21"
     }
 }
 ```
@@ -75,7 +107,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.gmalvestiti.minecraft:liteconfig-neoforge:1.3.0-1.21'
+    implementation 'com.gmalvestiti.minecraft:liteconfig-neoforge:1.4.0-1.21'
 }
 ```
 
@@ -85,7 +117,7 @@ Declare the dependency in `META-INF/neoforge.mods.toml`:
 [[dependencies.yourmodid]]
 modId = "liteconfig"
 type = "required"
-versionRange = "[1.3.0,)"
+versionRange = "[1.4.0,)"
 ordering = "NONE"
 side = "BOTH"
 ```
@@ -105,12 +137,12 @@ public final class MyModConfig {
 
 To use TOML instead, add `format = ConfigFormat.TOML` to `@Config`.
 
-Create one holder during mod initialization and keep it for the life of the mod:
+Create one handle during mod initialization and keep it for the life of the mod:
 
 ```java
 public final class MyMod implements ModInitializer {
 
-    public static final ConfigHolder<MyModConfig> CONFIG = LiteConfig.holder(MyModConfig.class)
+    public static final ConfigHandle<MyModConfig> CONFIG = LiteConfig.handle(MyModConfig.class)
         .label("mymod")
         .create();
 }
@@ -124,10 +156,10 @@ public final class MyModConfig {
     public boolean showHints = true;
     public int hudScale = 2;
 
-    public static final ConfigHolder<MyModConfig> CONFIG;
+    public static final ConfigHandle<MyModConfig> CONFIG;
     
     static {
-        CONFIG = LiteConfig.holder(MyModConfig.class)
+        CONFIG = LiteConfig.handle(MyModConfig.class)
             .label("mymod")
             .create();
     }
@@ -137,7 +169,7 @@ public final class MyModConfig {
 `create()` validates the config model and loads active local settings, or writes defaults if the
 file does not exist yet.
 
-Holders can be created before the game starts. Keep constructors, migrations and custom state
+Handles can be created before the game starts. Keep constructors, migrations and custom state
 cloners independent of Minecraft's runtime state.
 
 Read the current published state with `data()`:
@@ -160,7 +192,7 @@ Treat `data()` and its nested values as read-only. Use `copy()` when you need to
 If a change is invalid, Lite Config rejects it and keeps the current state:
 
 ```java
-UpdateResult result = MyMod.CONFIG.update(config -> config.hudScale = 99);
+OperationResult result = MyMod.CONFIG.update(config -> config.hudScale = 99);
 if (!result.accepted()) {
     result.violations().forEach(v -> LOGGER.warn("{}: {}", v.id(), v.message()));
 }
@@ -182,7 +214,6 @@ The saved JSON5 file looks like this:
     name = "mymodfile",
     path = "mymod/mymoddir1/mymoddir2",
     type = ConfigType.SERVER,
-    readOnly = false,
     format = ConfigFormat.JSON,
     comment = "MyMod settings.",
     version = 3,
@@ -194,7 +225,7 @@ The saved JSON5 file looks like this:
 )
 public final class MyModConfig implements ConfigExtension {
 
-    @Entry(
+    @Property(
         name = "hud_scale",
         comment = "Scale of the HUD, from 1 to 4.",
         translationKey = "mymod.config.hud_scale",
@@ -204,7 +235,7 @@ public final class MyModConfig implements ConfigExtension {
     @Range(min = 1, max = 4)
     public int hudScale = 2;
 
-    @Entry(
+    @Property(
         comment = "Rendering backend. Applied after the next restart.",
         restart = true,
         sync = SyncMode.ENABLED
@@ -213,25 +244,25 @@ public final class MyModConfig implements ConfigExtension {
 
     @AllowedValues(
         value = {"mysql", "sqlite"},
-        normalize = EntryNormalization.NONE,
+        normalize = PropertyNormalization.NONE,
         trim = true
     )
     public String database = "sqlite";
 
-    @AllowedValues(value = {"fast", "safe"}, normalize = EntryNormalization.UPPER_CASE)
+    @AllowedValues(value = {"fast", "safe"}, normalize = PropertyNormalization.UPPER_CASE)
     public String mode = "SAFE";
 
-    @AllowedValues(value = {"Custom", "Default"}, normalize = EntryNormalization.NONE, trim = false)
+    @AllowedValues(value = {"Custom", "Default"}, normalize = PropertyNormalization.NONE, trim = false)
     public String label = "Custom";
 
     @NotBlank
     @Length(max = 16)
     @Pattern("[a-z0-9_]+")
-    @Entry(comment = {"Profile used by server rules.", "Must be lowercase, alphanumeric, or underscore."})
+    @Property(comment = {"Profile used by server rules.", "Must be lowercase, alphanumeric, or underscore."})
     public String profileName = "default";
 
     @NotNull
-    @Entry(comment = "Server-owned spawn range.", sync = SyncMode.ENABLED)
+    @Property(comment = "Server-owned spawn range.", sync = SyncMode.ENABLED)
     public IntRange spawnRange = new IntRange(1, 12);
 
     public Display display = new Display();
@@ -282,7 +313,7 @@ public final class MyModConfig implements ConfigExtension {
     }
 
     public static final class Display {
-        @Entry(comment = "Show contextual hints.")
+        @Property(comment = "Show contextual hints.")
         public boolean showHints = true;
 
         @Length(max = 32)
@@ -349,7 +380,7 @@ synchronization.
 ```java
 public final class MyMod implements ModInitializer {
 
-    public static ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class, codecs -> codecs
+    public static ConfigHandle<MyModConfig> config = LiteConfig.handle(MyModConfig.class, codecs -> codecs
             .registerCodec(IntRange.class, IntRange.CODEC)
             .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
         .label("mymod")
@@ -367,7 +398,7 @@ public final class MyMod implements ModInitializer {
         snapshot.display.hiddenHints.add("crafting");
 
         // Validated in-memory update.
-        UpdateResult result = config.update(state -> {
+        OperationResult result = config.update(state -> {
             state.hudScale = 3;
             state.display.hiddenHints = new ArrayList<>(
                 snapshot.display.hiddenHints
@@ -379,7 +410,7 @@ public final class MyMod implements ModInitializer {
         }
 
         // Update and save.
-        UpdateResult saved = config.updateAndSave(state ->
+        OperationResult saved = config.updateAndSave(state ->
             state.spawnRange = new IntRange(2, 24)
         );
         System.out.println("Saved: " + saved.accepted());

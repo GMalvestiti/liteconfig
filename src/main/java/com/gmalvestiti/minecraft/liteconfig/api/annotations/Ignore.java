@@ -11,7 +11,7 @@ import java.lang.annotation.Target;
  *
  * <p>By default, every non-static, non-transient, non-synthetic instance field of a
  * {@link Config @Config} class is selected for persistence; final or reflectively inaccessible
- * fields then make holder creation fail. Apply this annotation to runtime-only state that should
+ * fields then make handle creation fail. Apply this annotation to runtime-only state that should
  * never appear in the file:
  *
  * <pre>{@code

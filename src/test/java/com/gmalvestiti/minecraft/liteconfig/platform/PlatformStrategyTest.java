@@ -31,6 +31,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.mockito.plugins.InstantiatorProvider2;
 
 import java.io.InputStreamReader;
 import java.net.InetSocketAddress;
@@ -39,6 +40,7 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -53,11 +55,24 @@ class PlatformStrategyTest {
     }
 
     @Test
-    void disconnectReasonsStayTranslatableAndUseNativeColors() {
-        Minecraft client = mock(Minecraft.class);
+    void clientConnectionAccessSurvivesEarlierInlineMinecraftMock() {
+        mock(Minecraft.class);
         ClientPacketListener listener = mock(ClientPacketListener.class);
         Connection connection = mock(Connection.class);
-        when(client.getConnection()).thenReturn(listener);
+        when(listener.getConnection()).thenReturn(connection);
+        TestClient client = client(new AtomicReference<>(listener));
+
+        assertSame(listener, client.getConnection());
+        assertSame(connection, client.getConnection().getConnection());
+    }
+
+    @Test
+    void disconnectReasonsStayTranslatableAndUseNativeColors() {
+        AtomicReference<ClientPacketListener> currentListener = new AtomicReference<>();
+        TestClient client = client(currentListener);
+        ClientPacketListener listener = mock(ClientPacketListener.class);
+        Connection connection = mock(Connection.class);
+        currentListener.set(listener);
         when(listener.getConnection()).thenReturn(connection);
         CommonClientPlatform platform = new CommonClientPlatform(client) {
             @Override
@@ -72,13 +87,13 @@ class PlatformStrategyTest {
         verify(connection, times(2)).disconnect(reasons.capture());
         List<Component> messages = reasons.getAllValues();
         assertEquals(TranslationKey.RESTART_REQUIRED_SERVER.key(),
-            ((TranslatableContents) messages.getFirst().getContents()).getKey());
+            messages.getFirst().getString());
         assertEquals(ChatFormatting.YELLOW.getColor(), messages.getFirst().getStyle().getColor().getValue());
         assertEquals(TranslationKey.SYNC_FAILED.key(),
-            ((TranslatableContents) messages.getLast().getContents()).getKey());
+            messages.getLast().getString());
         assertEquals(ChatFormatting.RED.getColor(), messages.getLast().getStyle().getColor().getValue());
 
-        when(client.getConnection()).thenReturn(null);
+        currentListener.set(null);
         platform.disconnect(TranslationKey.RESTART_REQUIRED_SERVER);
         verifyNoMoreInteractions(connection);
     }
@@ -93,9 +108,11 @@ class PlatformStrategyTest {
                 for (TranslationKey reason : TranslationKey.values()) {
                     String message = messages.get(reason.key()).getAsString();
                     String[] paragraphs = message.split("\n\n", -1);
-                    assertEquals(2, paragraphs.length, language + ": " + reason);
-                    assertFalse(paragraphs[0].isBlank());
-                    assertFalse(paragraphs[1].isBlank());
+                    int expectedParagraphs = reason == TranslationKey.RESTART_REQUIRED_WORLD ? 2 : 3;
+                    assertEquals(expectedParagraphs, paragraphs.length, language + ": " + reason);
+                    for (String paragraph : paragraphs) {
+                        assertFalse(paragraph.isBlank(), language + ": " + reason);
+                    }
                     assertFalse(message.contains("\u00a7"), "Colors belong in component styles");
                 }
             }
@@ -107,15 +124,15 @@ class PlatformStrategyTest {
         ConfigRegistryIsolation.beforeGameStartup();
         MinecraftServer server = mock(MinecraftServer.class);
         when(server.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("world"));
-        try (var holder = TestFixtures.holder(LifecycleWorldConfig.class, directory.resolve("config"))
+        try (var handle = TestFixtures.handle(LifecycleWorldConfig.class, directory.resolve("config"))
             .label("mod").create()) {
-            assertFalse(holder.isActive());
+            assertFalse(handle.isActive());
             CommonServerPlatform.starting(serverPlatform(server));
-            assertTrue(holder.isActive());
+            assertTrue(handle.isActive());
             assertNull(CommonServerPlatform.current());
             assertTrue(CommonServerPlatform.stopped(server));
-            assertFalse(holder.isActive());
-            assertTrue(holder.path().isEmpty());
+            assertFalse(handle.isActive());
+            assertTrue(handle.path().isEmpty());
         }
     }
 
@@ -126,18 +143,18 @@ class PlatformStrategyTest {
         when(previous.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("previous"));
         when(current.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("current"));
         CommonServerPlatform runtime = serverPlatform(current);
-        try (var holder = TestFixtures.holder(LifecycleWorldConfig.class, directory.resolve("config"))
+        try (var handle = TestFixtures.handle(LifecycleWorldConfig.class, directory.resolve("config"))
             .label("mod").create()) {
             CommonServerPlatform.starting(serverPlatform(previous));
             CommonServerPlatform.starting(runtime);
             CommonServerPlatform.started(current);
 
             assertFalse(CommonServerPlatform.stopped(previous));
-            assertTrue(holder.isActive());
-            assertTrue(holder.path().orElseThrow().startsWith(directory.resolve("current")));
+            assertTrue(handle.isActive());
+            assertTrue(handle.path().orElseThrow().startsWith(directory.resolve("current")));
             assertTrue(ServerConfigSync.isCurrent(runtime));
             assertTrue(CommonServerPlatform.stopped(current));
-            assertFalse(holder.isActive());
+            assertFalse(handle.isActive());
             assertFalse(ServerConfigSync.isCurrent(runtime));
         }
     }
@@ -158,13 +175,13 @@ class PlatformStrategyTest {
         when(previous.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("previous"));
         when(server.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("current"));
         CommonServerPlatform platform = serverPlatform(server);
-        try (var holder = TestFixtures.holder(LifecycleWorldConfig.class, directory.resolve("config"))
+        try (var handle = TestFixtures.handle(LifecycleWorldConfig.class, directory.resolve("config"))
             .label("mod").create()) {
             CommonServerPlatform.starting(serverPlatform(previous));
             CommonServerPlatform.starting(platform);
             CommonServerPlatform.started(previous);
 
-            assertTrue(holder.isActive());
+            assertTrue(handle.isActive());
             assertNull(CommonServerPlatform.current());
             assertFalse(ServerConfigSync.isCurrentServer(server));
             assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
@@ -179,7 +196,7 @@ class PlatformStrategyTest {
             assertFalse(ServerConfigSync.beginHandshake(true).isEmpty());
             CommonServerPlatform.stopped(server);
             assertNull(CommonServerPlatform.current());
-            assertFalse(holder.isActive());
+            assertFalse(handle.isActive());
         }
     }
 
@@ -189,25 +206,26 @@ class PlatformStrategyTest {
         ConfigRegistryIsolation.beforeGameStartup();
         MinecraftServer server = mock(MinecraftServer.class);
         when(server.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("world"));
-        try (var holder = TestFixtures.holder(BrokenLifecycleWorldConfig.class, directory.resolve("config"))
+        try (var handle = TestFixtures.handle(BrokenLifecycleWorldConfig.class, directory.resolve("config"))
             .label("mod").create()) {
             assertThrows(LiteConfigException.class,
                 () -> CommonServerPlatform.starting(serverPlatform(server)));
             assertNull(CommonServerPlatform.current());
             assertTrue(CommonServerPlatform.stopped(server));
-            assertFalse(holder.isActive());
-            assertTrue(holder.path().isEmpty());
+            assertFalse(handle.isActive());
+            assertTrue(handle.path().isEmpty());
             assertFalse(CommonServerPlatform.stopped(server));
         }
     }
 
     @Test
     void queuedPayloadFromOldConnectionCannotRunAfterReconnect() {
-        Minecraft client = mock(Minecraft.class);
+        AtomicReference<ClientPacketListener> currentListener = new AtomicReference<>();
+        TestClient client = client(currentListener);
         ClientPacketListener listener = mock(ClientPacketListener.class);
         Connection first = mock(Connection.class);
         Connection second = mock(Connection.class);
-        when(client.getConnection()).thenReturn(listener);
+        currentListener.set(listener);
         when(listener.getConnection()).thenReturn(first);
         when(first.getRemoteAddress()).thenReturn(new InetSocketAddress("192.0.2.12", 49152));
         when(second.getRemoteAddress()).thenReturn(new InetSocketAddress("192.0.2.12", 49152));
@@ -225,21 +243,22 @@ class PlatformStrategyTest {
             }
         };
         assertTrue(ClientConfigSync.isCurrentConnection(captured));
-        when(client.getConnection()).thenReturn(null);
+        currentListener.set(null);
         queuedPayload.run();
-        when(client.getConnection()).thenReturn(listener);
+        currentListener.set(listener);
         when(listener.getConnection()).thenReturn(second);
         queuedPayload.run();
         assertEquals(0, applied.get());
         assertTrue(ClientConfigSync.isCurrentConnection(second));
         assertFalse(ClientConfigSync.isCurrentConnection(first));
-        when(client.isLocalServer()).thenReturn(true);
+        client.localServer = true;
         assertFalse(ClientConfigSync.isCurrentConnection(second));
     }
 
     @Test
     void disconnectedIntegratedHostAndLanGuestHaveDistinctConnectionStates() {
-        Minecraft client = mock(Minecraft.class);
+        AtomicReference<ClientPacketListener> currentListener = new AtomicReference<>();
+        TestClient client = client(currentListener);
         CommonClientPlatform platform = new CommonClientPlatform(client) {
             @Override
             public void request(ConfigSyncRequestC2SPacket packet) {
@@ -250,15 +269,15 @@ class PlatformStrategyTest {
         assertFalse(ClientConfigSync.hasRemoteConnection());
 
         ClientPacketListener listener = mock(ClientPacketListener.class);
-        when(client.getConnection()).thenReturn(listener);
-        when(client.isLocalServer()).thenReturn(true);
+        currentListener.set(listener);
+        client.localServer = true;
         assertEquals(ConnectionType.INTEGRATED_HOST, platform.connectionType());
         assertFalse(ClientConfigSync.hasRemoteConnection());
 
         Connection connection = mock(Connection.class);
         when(listener.getConnection()).thenReturn(connection);
         when(connection.getRemoteAddress()).thenReturn(new InetSocketAddress("192.0.2.12", 49152));
-        when(client.isLocalServer()).thenReturn(false);
+        client.localServer = false;
         assertTrue(ClientConfigSync.hasRemoteConnection());
         assertEquals(ConnectionType.REMOTE, platform.connectionType());
         assertTrue(platform.connectionIdentity().contains("192.0.2.12"));
@@ -266,7 +285,7 @@ class PlatformStrategyTest {
 
         ServerData data = mock(ServerData.class);
         data.ip = "lan-host.example:49152";
-        when(client.getCurrentServer()).thenReturn(data);
+        client.serverData = data;
         assertEquals("lan-host.example:49152", platform.connectionIdentity());
     }
 
@@ -311,6 +330,39 @@ class PlatformStrategyTest {
         assertTrue(ServerConfigSync.isCurrent(current));
         assertTrue(CommonServerPlatform.unbind(current.identity()));
         assertFalse(ServerConfigSync.isCurrentServer(current.identity()));
+    }
+
+    private static TestClient client(AtomicReference<ClientPacketListener> listener) {
+        // Minecraft's constructor starts the game; this test double only uses its overridden accessors.
+        TestClient client = framework().getPlugins().getDefaultPlugin(InstantiatorProvider2.class)
+            .getInstantiator(withSettings().build(TestClient.class)).newInstance(TestClient.class);
+        client.listener = listener;
+        return client;
+    }
+
+    private static class TestClient extends Minecraft {
+        private AtomicReference<ClientPacketListener> listener;
+        private boolean localServer;
+        private ServerData serverData;
+
+        private TestClient() {
+            super(null);
+        }
+
+        @Override
+        public ClientPacketListener getConnection() {
+            return listener.get();
+        }
+
+        @Override
+        public boolean isLocalServer() {
+            return localServer;
+        }
+
+        @Override
+        public ServerData getCurrentServer() {
+            return serverData;
+        }
     }
 
     private static CommonServerPlatform serverPlatform(MinecraftServer server) {

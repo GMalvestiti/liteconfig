@@ -39,7 +39,7 @@ public record ConfigScope(String label, Logger logger) {
      * @throws NullPointerException if {@code label} is {@code null}
      */
     public ConfigScope(String label) {
-        this(label, loggerFor(Objects.requireNonNull(label, "label")));
+        this(label, createLogger(Objects.requireNonNull(label, "label")));
     }
 
     /**
@@ -143,7 +143,7 @@ public record ConfigScope(String label, Logger logger) {
     /**
      * Returns the SLF4J logger for a diagnostic label.
      */
-    private static Logger loggerFor(String label) {
+    private static Logger createLogger(String label) {
         return LoggerFactory.getLogger(LiteConfigCommon.MOD_ID + "/" + label);
     }
 }

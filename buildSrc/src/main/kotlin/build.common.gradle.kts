@@ -39,13 +39,7 @@ fun prop(property: String): String {
     return project.property(property) as String
 }
 
-fun getChangelog(isModrinth: Boolean): String {
-    if (isModrinth
-        && prop("publish.modrinth_changelog").isNotBlank()
-        && (prop("publish.start") != prop("publish.modrinth_changelog"))) {
-        return ""
-    }
-
+fun getChangelog(): String {
     val targetHeader = "# ${prop("mod.version")}"
 
     return rootProject.file("CHANGELOG.md").useLines { lines ->
@@ -95,18 +89,6 @@ dependencies {
 }
 
 tasks {
-    register<Copy>("installGitHooks") {
-        group = "help"
-        description = "Installs git hooks for the project"
-
-        from(File(rootProject.rootDir, "scripts/pre-commit"))
-        into(File(rootProject.rootDir, ".git/hooks"))
-
-        filePermissions {
-            unix("rwxr-xr-x")
-        }
-    }
-
     withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
     }
@@ -215,8 +197,8 @@ afterEvaluate {
                     licenses {
                         license {
                             name.set(prop("mod.license"))
-                            url.set("${prop("mod.contact_sources")}/blob/main/LICENSE")
-                            distribution.set("${prop("mod.contact_sources")}/blob/main/LICENSE")
+                            url.set("${prop("mod.contact_sources")}/-/blob/main/LICENSE.md")
+                            distribution.set("${prop("mod.contact_sources")}/-/blob/main/LICENSE.md")
                         }
                     }
 
@@ -224,14 +206,48 @@ afterEvaluate {
                         developer {
                             id.set(prop("mod.author"))
                             name.set(prop("mod.author"))
-                            url.set("https://github.com/${prop("mod.author")}")
+                            url.set("https://gitlab.com/${prop("mod.author")}")
                         }
                     }
 
                     scm {
                         url.set(prop("mod.contact_sources"))
-                        connection.set("scm:git:git://github.com/${prop("mod.author")}/${prop("mod.id")}.git")
-                        developerConnection.set("scm:git:ssh://git@github.com/${prop("mod.author")}/${prop("mod.id")}.git")
+                        connection.set("scm:git:https://gitlab.com/${prop("mod.author")}/${prop("mod.id")}.git")
+                        developerConnection.set("scm:git:ssh://git@gitlab.com/${prop("mod.author")}/${prop("mod.id")}.git")
+                    }
+
+                    val bundledCoords = listOfNotNull(
+                        configurations.findByName("shadow"),
+                        configurations.findByName("shade"),
+                        configurations.findByName("include")
+                    ).flatMap { config ->
+                        config.incoming.dependencies.filterIsInstance<ModuleDependency>()
+                    }.map { "${it.group}:${it.name}" }.toSet()
+
+                    val runtimeDeps = sequenceOf("runtimeClasspath", "modImplementation", "modApi")
+                        .mapNotNull { configurations.findByName(it) }
+                        .flatMap { it.incoming.dependencies.filterIsInstance<ModuleDependency>() }
+                        .filter { dep ->
+                            dep.group != null &&
+                                dep.version != null &&
+                                dep.group != "net.minecraft" &&
+                                dep.group != "net.neoforged" &&
+                                dep.name != "fabric-loader" &&
+                                "${dep.group}:${dep.name}" !in bundledCoords
+                        }
+                        .map { Triple(it.group!!, it.name, it.version!!) }
+                        .distinct()
+                        .toList()
+
+                    withXml {
+                        val dependenciesNode = asNode().appendNode("dependencies")
+                        runtimeDeps.forEach { (group, name, version) ->
+                            val depNode = dependenciesNode.appendNode("dependency")
+                            depNode.appendNode("groupId", group)
+                            depNode.appendNode("artifactId", name)
+                            depNode.appendNode("version", version)
+                            depNode.appendNode("scope", "compile")
+                        }
                     }
                 }
             }
@@ -247,7 +263,7 @@ afterEvaluate {
         type.set(getReleaseType())
 
         modrinth {
-            changelog.set(getChangelog(true))
+            changelog.set(getChangelog())
             accessToken.set(providers.gradleProperty("modrinth.token"))
             projectId.set(prop("publish.modrinth_id"))
 
@@ -261,7 +277,7 @@ afterEvaluate {
         }
 
         curseforge {
-            changelog.set(getChangelog(false))
+            changelog.set(getChangelog())
             accessToken.set(providers.gradleProperty("curseforge.token"))
             projectId.set(prop("publish.curseforge_id"))
 

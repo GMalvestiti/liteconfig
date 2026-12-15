@@ -1,15 +1,16 @@
 package com.gmalvestiti.minecraft.liteconfig.network.codec;
 
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.codec.SyncValueCodecs;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigFormat;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.metadata.ConfigProperty;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
-import com.gmalvestiti.minecraft.liteconfig.metadata.ConfigFieldPlan;
-import com.gmalvestiti.minecraft.liteconfig.metadata.ConfigMetadataFactory;
-import com.gmalvestiti.minecraft.liteconfig.reflection.PersistedFields;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigSerialization;
-import com.gmalvestiti.minecraft.liteconfig.storage.format.ConfigTextFormat;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigFieldPlan;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigMetadataFactory;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.reflection.PersistedFields;
+import com.gmalvestiti.minecraft.liteconfig.internal.value.ConfigSerialization;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.format.ConfigTextFormat;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
@@ -33,6 +34,7 @@ import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -214,7 +216,7 @@ class BuiltInValueSupportTest {
         ConfigProperty property = ConfigMetadataFactory.create(Values.class, SCOPE,
             ConfigFieldPlan.of(Values.class)).properties().getFirst();
         for (Type unsupported : new Type[]{Object.class, Object[].class, List.class, List[].class,
-            java.util.Optional.class}) {
+            Optional.class}) {
             assertThrows(com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException.class,
                 () -> SyncValueCodecs.resolve(unsupported, property, SCOPE));
         }

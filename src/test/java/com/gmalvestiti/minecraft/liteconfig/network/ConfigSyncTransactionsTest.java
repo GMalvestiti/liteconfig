@@ -1,5 +1,7 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.ConfigSyncTransactions;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
 import com.gmalvestiti.minecraft.liteconfig.shared.TranslationKey;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
 import org.junit.jupiter.api.Test;

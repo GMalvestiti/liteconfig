@@ -1,3 +1,8 @@
+# 1.4.0
+
+- API overhaul
+- Fixed Fabric API dependency
+
 # 1.3.0
 
 - Full rewrite

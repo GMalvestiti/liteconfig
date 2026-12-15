@@ -1,6 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.api.annotations;
 
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.metadata.ConfigMetadata;
 
 import java.lang.annotation.Documented;
@@ -27,15 +27,15 @@ import java.lang.annotation.Target;
  * }
  * }</pre>
  *
- * <p>The bound is enforced for constructor defaults and wherever a value enters the holder — on
- * load, on {@link ConfigHolder#update}, and on {@link ConfigHolder#updateAndSave} — and reported
+ * <p>The bound is enforced for constructor defaults and wherever a value enters the handle — on
+ * load, on {@link ConfigHandle#update}, and on {@link ConfigHandle#updateAndSave} — and reported
  * as a violation with the id {@code range.<path>}, using the property's dotted persisted path.
  * It is also published on
  * {@link ConfigMetadata}, so a config screen can render the right slider without repeating the
  * numbers.
  *
  * <p>NaN bounds and a range whose {@code min} exceeds its {@code max} are rejected when the
- * holder is built. A NaN field value is always rejected.
+ * handle is built. A NaN field value is always rejected.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

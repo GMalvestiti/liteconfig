@@ -1,27 +1,29 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.StateCloner;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigModel;
-import com.gmalvestiti.minecraft.liteconfig.engine.ConfigEngine;
-import com.gmalvestiti.minecraft.liteconfig.engine.ConfigEventNotifier;
-import com.gmalvestiti.minecraft.liteconfig.engine.ConfigSyncNotifier;
-import com.gmalvestiti.minecraft.liteconfig.engine.state.ConfigState;
-import com.gmalvestiti.minecraft.liteconfig.engine.state.StateCopies;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigModel;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigSchemaValidator;
+import com.gmalvestiti.minecraft.liteconfig.internal.runtime.ConfigEngine;
+import com.gmalvestiti.minecraft.liteconfig.internal.runtime.event.ConfigEventNotifier;
+import com.gmalvestiti.minecraft.liteconfig.internal.runtime.event.ConfigLocalChangeNotifier;
+import com.gmalvestiti.minecraft.liteconfig.internal.runtime.state.ConfigState;
+import com.gmalvestiti.minecraft.liteconfig.internal.runtime.state.StateCopies;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncRegistry;
-import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncSchema;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.codec.ConfigSyncSchema;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigExceptionHandler;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigOutcome;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigPathResolver;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigStorage;
-import com.gmalvestiti.minecraft.liteconfig.reflection.ConfigObjectFactory;
-import com.gmalvestiti.minecraft.liteconfig.validation.ConfigGuard;
-import com.gmalvestiti.minecraft.liteconfig.validation.ConfigModelValidator;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigPathResolver;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigStorage;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.reflection.ConfigObjectFactory;
+import com.gmalvestiti.minecraft.liteconfig.internal.runtime.event.ConfigFieldListeners;
+import com.gmalvestiti.minecraft.liteconfig.internal.runtime.validation.ConfigGuard;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.migration.ConfigMigrations;
 
 import java.util.Objects;
 import java.nio.file.Path;
@@ -39,43 +41,49 @@ public final class RegisteredConfig<T> {
     private final ConfigEngine<T> engine;
     private final ConfigGuard<T> guard;
     private final ConfigSyncSchema<T> syncSchema;
-    private final ConfigEventNotifier<T> holderEvents;
-    private final ConfigSyncNotifier<T> syncNotifier;
+    private final ConfigEventNotifier<T> handleEvents;
+    private final ConfigFieldListeners<T> fieldListeners;
+    private final ConfigLocalChangeNotifier localChangeNotifier;
     private final ConfigExceptionHandler exceptionHandler;
     private final ConfigState<T> state;
     private final ConfigPathResolver pathResolver;
     private final T declaredDefaults;
     private final RegistrationAccess<T> access;
-    private final ConfigLoadPipeline<T> loader;
+    private final ConfigRuntime<T> runtime;
+    private final Consumer<? super RegisteredConfig<T>> onRegistryRelease;
+    private final Consumer<? super RegisteredConfig<T>> onSyncRelease;
+    private boolean released;
+    private boolean ownedResourcesReleased;
 
-    public RegisteredConfig(
+    private RegisteredConfig(
         ConfigModel<T> model,
         ConfigEngine<T> engine,
         ConfigGuard<T> guard,
         ConfigSyncSchema<T> syncSchema,
-        ConfigEventNotifier<T> holderEvents,
-        ConfigSyncNotifier<T> syncNotifier,
+        ConfigEventNotifier<T> handleEvents,
         ConfigExceptionHandler exceptionHandler,
         ConfigState<T> state,
         ConfigPathResolver pathResolver,
-        T declaredDefaults
+        T declaredDefaults,
+        ConfigFieldListeners<T> fieldListeners,
+        Consumer<? super RegisteredConfig<T>> onRegistryRelease,
+        Consumer<? super RegisteredConfig<T>> onSyncRelease
     ) {
         this.model = model;
         this.engine = engine;
         this.guard = guard;
         this.syncSchema = syncSchema;
-        this.holderEvents = holderEvents;
-        this.syncNotifier = syncNotifier;
+        this.handleEvents = handleEvents;
+        this.fieldListeners = fieldListeners;
+        this.localChangeNotifier = new ConfigLocalChangeNotifier(model.scope());
         this.exceptionHandler = exceptionHandler;
         this.state = state;
         this.pathResolver = pathResolver;
         this.declaredDefaults = declaredDefaults;
-        this.loader = new ConfigLoadPipeline<>(model, engine, exceptionHandler, guard);
+        this.onRegistryRelease = Objects.requireNonNull(onRegistryRelease, "onRegistryRelease");
+        this.onSyncRelease = Objects.requireNonNull(onSyncRelease, "onSyncRelease");
         this.access = new RegistrationAccess<>(this);
-    }
-
-    ConfigLoadPipeline<T> loader() {
-        return loader;
+        this.runtime = new ConfigRuntime<>(state, access);
     }
 
     public ConfigModel<T> model() {
@@ -94,12 +102,16 @@ public final class RegisteredConfig<T> {
         return syncSchema;
     }
 
-    public ConfigEventNotifier<T> holderEvents() {
-        return holderEvents;
+    public ConfigEventNotifier<T> handleEvents() {
+        return handleEvents;
     }
 
-    public ConfigSyncNotifier<T> syncNotifier() {
-        return syncNotifier;
+    public ConfigFieldListeners<T> fieldListeners() {
+        return fieldListeners;
+    }
+
+    public ConfigLocalChangeNotifier localChangeNotifier() {
+        return localChangeNotifier;
     }
 
     public ConfigExceptionHandler exceptionHandler() {
@@ -110,23 +122,20 @@ public final class RegisteredConfig<T> {
         return state;
     }
 
+    public ConfigRuntime<T> runtime() {
+        return runtime;
+    }
+
     public ConfigPathResolver pathResolver() {
         return pathResolver;
     }
 
-    public ConfigHolder<T> access() {
+    public ConfigHandle<T> access() {
         return access;
     }
 
     public <R> R writing(Supplier<R> work) {
-        return access.operate(work);
-    }
-
-    public void writingWithCallbacks(Consumer<CallbackQueue> work) {
-        access.operateWithCallbacks(callbacks -> {
-            work.accept(callbacks);
-            return null;
-        });
+        return runtime.writing(work);
     }
 
     public boolean isClosed() {
@@ -146,7 +155,7 @@ public final class RegisteredConfig<T> {
     }
 
     public T declaredDefaults() {
-        return state.copyOf(declaredDefaults);
+        return state.copy(declaredDefaults);
     }
 
     public void saveLocal(T data) {
@@ -187,11 +196,11 @@ public final class RegisteredConfig<T> {
                 ConfigSyncRegistry.refreshLocalContext(this);
 
                 if (isLocallyWritable()) {
-                    ConfigOutcome<T> read = loader.readValidated(this::declaredDefaults);
+                    ConfigOutcome<T> read = engine.readValidated(this::declaredDefaults);
 
                     next = read.valueOr(this::declaredDefaults);
                     loadedSuccessfully = read.completed();
-                    loader.persist(read, next);
+                    engine.persist(read, next);
                 } else {
                     next = declaredDefaults();
                 }
@@ -204,16 +213,16 @@ public final class RegisteredConfig<T> {
 
             ConfigState.Transition<T> transition = state.replaceLocal(next, null, null);
             if (notify) {
-                callbacks.enqueue(model.listeners().enqueueChanged(
+                callbacks.enqueue(fieldListeners.enqueueChanged(
                     transition.before(), transition.after(), false));
 
                 if (loadedSuccessfully) {
-                    callbacks.enqueue(() -> holderEvents.notifyLoaded(transition.published()));
+                    callbacks.enqueue(() -> handleEvents.notifyLoaded(transition.published()));
                 } else if (!isLocallyWritable()) {
-                    callbacks.enqueue(() -> holderEvents.notifyUpdated(transition.published()));
+                    callbacks.enqueue(() -> handleEvents.notifyUpdated(transition.published()));
                 }
 
-                callbacks.enqueue(syncNotifier::notifyLocalChange);
+                callbacks.enqueue(localChangeNotifier::notifyLocalChange);
             }
         });
     }
@@ -224,6 +233,18 @@ public final class RegisteredConfig<T> {
         Path baseDirectory,
         ConfigFileOwnership ownership,
         Consumer<? super RegisteredConfig<T>> afterCreation
+    ) {
+        return create(type, scope, baseDirectory, ownership, afterCreation,
+            RegisteredConfig::releaseOwnedResources);
+    }
+
+    static <T> RegisteredConfig<T> create(
+        Class<T> type,
+        ConfigScope scope,
+        Path baseDirectory,
+        ConfigFileOwnership ownership,
+        Consumer<? super RegisteredConfig<T>> afterCreation,
+        Consumer<? super RegisteredConfig<T>> onRegistryRelease
     ) {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(scope, "scope");
@@ -238,7 +259,9 @@ public final class RegisteredConfig<T> {
         }
 
         ConfigModel<T> model = ConfigModel.of(type, scope);
-        StateCloner<T> stateCloner = stateClonerOf(declaration, model.scope());
+        ConfigFieldListeners<T> fieldListeners = ConfigFieldListeners.resolve(
+            model.type(), model.fields(), model.scope(), model.fieldAccess());
+        StateCloner<T> stateCloner = createStateCloner(declaration, model.scope());
 
         ConfigPathResolver pathResolver = new ConfigPathResolver(
             model.type(),
@@ -257,39 +280,38 @@ public final class RegisteredConfig<T> {
                 declaration.updateFailurePolicy(),
                 ignored -> storage.backupCorrupted());
 
-            ConfigModelValidator.validate(model);
+            ConfigSchemaValidator.validate(model.type(), model.scope());
+            ConfigMigrations.of(model.type()).validate(model.scope());
 
             ConfigSyncSchema<T> syncSchema = ConfigSyncSchema.create(model);
-            ConfigGuard<T> guard = new ConfigGuard<>(model, syncSchema);
+            ConfigGuard<T> guard = new ConfigGuard<>(model, syncSchema == null ? null : syncSchema::validate);
 
-            ConfigEngine<T> engine = new ConfigEngine<>(model, storage, stateCloner, guard::normalize);
+            ConfigEngine<T> engine = new ConfigEngine<>(model, storage, stateCloner, guard, exceptionHandler);
             T defaults = engine.initialize();
-            guard.normalize(defaults);
-            guard.validate(defaults);
+            guard.normalizeAndValidate(defaults);
 
             T declaredDefaults = StateCopies.isolated(stateCloner, defaults, model.scope());
 
             ConfigState<T> state = new ConfigState<>(stateCloner, model.scope(),
-                initialState(new ConfigLoadPipeline<>(model, engine, exceptionHandler, guard),
+                initialState(engine,
                     () -> StateCopies.isolated(stateCloner, declaredDefaults, model.scope()),
                     pathResolver.isLocallyWritable()));
 
-            ConfigEventNotifier<T> holderEvents = new ConfigEventNotifier<>(model.scope(), state.operationLock());
-
-            ConfigSyncNotifier<T> syncNotifier = new ConfigSyncNotifier<>(
-                model.scope(), holderEvents::notifyUpdated);
+            ConfigEventNotifier<T> handleEvents = new ConfigEventNotifier<>(model.scope(), state.operationLock());
 
             created = new RegisteredConfig<>(
                 model,
                 engine,
                 guard,
                 syncSchema,
-                holderEvents,
-                syncNotifier,
+                handleEvents,
                 exceptionHandler,
                 state,
                 pathResolver,
-                declaredDefaults);
+                declaredDefaults,
+                fieldListeners,
+                onRegistryRelease,
+                ConfigSyncRegistry::unregister);
 
             afterCreation.accept(created);
             created.access.ensureOpen();
@@ -311,13 +333,63 @@ public final class RegisteredConfig<T> {
         }
     }
 
+    void releaseResources() {
+        if (released) {
+            return;
+        }
+
+        released = true;
+
+        Throwable failure = null;
+        failure = runCleanup(() -> onRegistryRelease.accept(this), failure);
+        failure = runCleanup(() -> onSyncRelease.accept(this), failure);
+        throwCleanupFailure(failure);
+    }
+
+    void releaseOwnedResources() {
+        if (ownedResourcesReleased) {
+            return;
+        }
+        ownedResourcesReleased = true;
+
+        Throwable failure = null;
+        failure = runCleanup(fieldListeners::close, failure);
+        failure = runCleanup(pathResolver::close, failure);
+        throwCleanupFailure(failure);
+    }
+
+    private static void throwCleanupFailure(Throwable failure) {
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+
+        if (failure instanceof Error error) {
+            throw error;
+        }
+    }
+
+    private static Throwable runCleanup(Runnable cleanup, Throwable failure) {
+        try {
+            cleanup.run();
+        } catch (RuntimeException | Error cleanupFailure) {
+            if (failure == null) {
+                return cleanupFailure;
+            }
+
+            if (failure != cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+        }
+        return failure;
+    }
+
     @SuppressWarnings("unchecked")
-    private static <T> StateCloner<T> stateClonerOf(Config declaration, ConfigScope scope) {
+    private static <T> StateCloner<T> createStateCloner(Config declaration, ConfigScope scope) {
         return (StateCloner<T>) ConfigObjectFactory.newInstance(declaration.stateCloner(), scope);
     }
 
     private static <T> T initialState(
-        ConfigLoadPipeline<T> loader,
+        ConfigEngine<T> engine,
         Supplier<T> defaults,
         boolean locallyWritable
     ) {
@@ -325,9 +397,9 @@ public final class RegisteredConfig<T> {
             return defaults.get();
         }
 
-        ConfigOutcome<T> read = loader.readValidated(defaults);
+        ConfigOutcome<T> read = engine.readValidated(defaults);
         T initial = read.valueOr(defaults);
-        loader.persist(read, initial);
+        engine.persist(read, initial);
         return initial;
     }
 }

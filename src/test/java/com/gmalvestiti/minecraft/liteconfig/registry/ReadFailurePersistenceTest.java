@@ -1,12 +1,12 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigPathResolver;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigPathResolver;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
 import org.junit.jupiter.api.Test;
@@ -47,9 +47,9 @@ class ReadFailurePersistenceTest {
         Path configFile = configPath(StartupConfig.class, directory);
         Files.createDirectories(configFile);
 
-        try (ConfigHolder<StartupConfig> holder = RegisteredConfigs.create(
+        try (ConfigHandle<StartupConfig> handle = RegisteredConfigs.create(
             StartupConfig.class, new ConfigScope("mod"), directory, new ConfigFileOwnership()).access()) {
-            assertEquals(41, holder.data().value);
+            assertEquals(41, handle.data().value);
             assertTrue(Files.isDirectory(configFile));
         }
     }
@@ -63,10 +63,10 @@ class ReadFailurePersistenceTest {
 
         RegisteredConfig<WorldConfig> registration = RegisteredConfigs.create(
             WorldConfig.class, new ConfigScope("mod"), installation, new ConfigFileOwnership());
-        try (ConfigHolder<WorldConfig> holder = registration.access()) {
+        try (ConfigHandle<WorldConfig> handle = registration.access()) {
             registration.worldContext(world, false);
 
-            assertEquals(73, holder.data().value);
+            assertEquals(73, handle.data().value);
             assertTrue(Files.isDirectory(configFile));
         }
     }

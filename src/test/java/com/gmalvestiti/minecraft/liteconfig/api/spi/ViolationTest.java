@@ -3,6 +3,7 @@ package com.gmalvestiti.minecraft.liteconfig.api.spi;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -28,6 +29,16 @@ class ViolationTest {
     }
 
     @Test
+    void pathAwareViolationsExposeTheirPersistedPropertyPath() {
+        Violation violation = Violation.atPath("range.section.scale", "section.scale", "out of range");
+
+        assertEquals(Optional.of("section.scale"), violation.path());
+        assertEquals(Optional.empty(), Violation.of("custom", "unscoped").path());
+        assertThrows(IllegalArgumentException.class,
+            () -> Violation.atPath("rule", " ", "broken"));
+    }
+
+    @Test
     void testOfRejectsTheInputsTheRunnerWouldReportAsADefect() {
         assertThrows(NullPointerException.class, () -> Violation.of(null, "broken"));
         assertThrows(NullPointerException.class, () -> Violation.of("rule", null));
@@ -35,4 +46,3 @@ class ViolationTest {
         assertThrows(IllegalArgumentException.class, () -> Violation.of("   ", "broken"));
     }
 }
-

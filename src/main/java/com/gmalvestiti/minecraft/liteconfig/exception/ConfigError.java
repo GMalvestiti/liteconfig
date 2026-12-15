@@ -38,10 +38,10 @@ public enum ConfigError {
     INVALID_CONFIG_NAME("Config %s declares invalid name '%s'"),
     /** Signals that a config path annotation cannot be resolved safely. */
     INVALID_CONFIG_PATH("Config %s declares invalid path '%s'"),
-    /** Signals that an entry name would be mistaken for a structural property path. */
-    INVALID_ENTRY_NAME("Field %s in %s declares invalid persisted name '%s': names cannot contain '.'", true),
+    /** Signals that a property name would be mistaken for a structural property path. */
+    INVALID_PROPERTY_NAME("Field %s in %s declares invalid persisted name '%s': names cannot contain '.'", true),
     /** Signals that two persisted fields resolve to the same file key. */
-    DUPLICATE_ENTRY_NAME("Fields %s and %s in %s resolve to the same persisted name '%s'", true),
+    DUPLICATE_PROPERTY_NAME("Fields %s and %s in %s resolve to the same persisted name '%s'", true),
     /** Signals that two configs resolve to the same file. */
     CONFLICTING_CONFIG_PATH("Config %s resolves to %s, which is already owned by %s"),
     /** Signals nested creation that would wait for unfinished config initialization. */
@@ -58,7 +58,7 @@ public enum ConfigError {
     IO_SAVE_FAILURE("Failed to save config to %s"),
     /** Signals that a loaded or updated value violates the root's {@code validate} rules. */
     VALIDATION_FAILED("Validation failed for %s: %s"),
-    /** Signals that an update tries to change a field declared {@code @Entry(restart = true)}. */
+    /** Signals that an update tries to change a field declared {@code @Property(restart = true)}. */
     RESTART_FIELD_CHANGED("Restart-only fields changed in %s: %s"),
     /** Signals that {@code validate} reports a violation with a blank id. */
     VALIDATOR_PRODUCED_BLANK_ID("Validation for %s produced a violation with a blank id", true),
@@ -68,10 +68,10 @@ public enum ConfigError {
     VALIDATOR_FAILED("Validation for %s threw an exception: %s", true),
     /** Signals that a {@code ConfigExtension} hook throws. */
     EXTENSION_HOOK_FAILED("Config extension hook '%s' threw an exception: %s", true),
-    /** Signals that an entry listener throws after a state transition is published. */
+    /** Signals that a property listener throws after a state transition is published. */
     CHANGE_LISTENER_FAILED("Config change listener threw an exception: %s"),
-    /** Signals that an {@code @Entry(listener = ...)} method has an invalid declaration. */
-    INVALID_ENTRY_LISTENER("Field %s in %s declares an invalid listener: %s", true),
+    /** Signals that an {@code @Property(listener = ...)} method has an invalid declaration. */
+    INVALID_PROPERTY_LISTENER("Field %s in %s declares an invalid listener: %s", true),
     /** Signals that a field declares a constraint that no value could satisfy. */
     INVALID_CONSTRAINT("Field %s in %s declares an invalid constraint: %s", true),
     /** Signals that a config file was written by a newer version of the mod. */
@@ -84,14 +84,14 @@ public enum ConfigError {
     INVALID_MIGRATION("Config %s declares an invalid migration: %s", true),
     /** Signals that a versioned config declares a field under the reserved version key. */
     RESERVED_VERSION_KEY("Field %s in %s uses '%s', which a versioned config reserves for itself", true),
-    /** Signals that holder construction cannot complete. */
+    /** Signals that handle construction cannot complete. */
     INITIALIZATION_FAILED("Configuration initialization failed: %s"),
     /** Signals that a required builder argument is null or blank. */
     BUILD_REQUIRED_ARGUMENT("Required builder argument '%s' is missing"),
-    /** Signals that a holder implementation refuses an operation it does not support. */
-    HOLDER_OPERATION_UNSUPPORTED("The %s config holder does not support '%s'"),
-    /** Signals that an operation was attempted through a released holder handle. */
-    HOLDER_CLOSED("Config holder for %s is closed"),
+    /** Signals that a handle implementation refuses an operation it does not support. */
+    HANDLE_OPERATION_UNSUPPORTED("The %s config handle does not support '%s'"),
+    /** Signals that an operation was attempted through a closed handle. */
+    HANDLE_CLOSED("Config handle for %s is closed"),
     /** Signals that a notification tries to mutate the registration whose operation is still running. */
     NESTED_CONFIG_OPERATION("Config operation started while another operation on the same registration is in progress", true),
     /** Signals that a custom state cloner violates the isolation contract. */

@@ -2,7 +2,7 @@ package com.gmalvestiti.minecraft.liteconfig.api;
 
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigPathResolver;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigPathResolver;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
@@ -28,32 +28,32 @@ class ConfigBuilderTest {
 
     @Test
     void testResolvesDefaultConfigDirectory(@TempDir Path tempDir) {
-        try (ConfigHolder<TestFixtures.SimpleConfig> holder =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        try (ConfigHandle<TestFixtures.SimpleConfig> handle =
+                 TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                      .label("mod")
                      .create()) {
-            assertEquals(tempDir.resolve("simple.json5").toAbsolutePath(), holder.path().orElseThrow());
+            assertEquals(tempDir.resolve("simple.json5").toAbsolutePath(), handle.path().orElseThrow());
         }
     }
 
     @Test
     void testLabelDoesNotAffectTheServerPath(@TempDir Path tempDir) {
-        try (ConfigHolder<TestFixtures.SimpleConfig> holder =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("owner").create()) {
-            assertEquals(ConfigType.SERVER, holder.type());
-            assertTrue(holder.isActive());
-            assertTrue(holder.pending().isEmpty());
+        try (ConfigHandle<TestFixtures.SimpleConfig> handle =
+                 TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir).label("owner").create()) {
+            assertEquals(ConfigType.SERVER, handle.type());
+            assertTrue(handle.isActive());
+            assertTrue(handle.pending().isEmpty());
             assertEquals(tempDir.resolve("simple.json5").toAbsolutePath(),
-                holder.path().orElseThrow());
-            assertTrue(Files.isRegularFile(holder.path().orElseThrow()));
+                handle.path().orElseThrow());
+            assertTrue(Files.isRegularFile(handle.path().orElseThrow()));
         }
     }
 
     @Test
     void testLabelIsOptional(@TempDir Path tempDir) {
-        try (ConfigHolder<TestFixtures.SimpleConfig> holder =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).create()) {
-            assertEquals(tempDir.resolve("simple.json5").toAbsolutePath(), holder.path().orElseThrow());
+        try (ConfigHandle<TestFixtures.SimpleConfig> handle =
+                 TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir).create()) {
+            assertEquals(tempDir.resolve("simple.json5").toAbsolutePath(), handle.path().orElseThrow());
         }
     }
 
@@ -61,31 +61,31 @@ class ConfigBuilderTest {
     void testConfigDeclaresARelativeBaseDirectory(@TempDir Path tempDir) {
         ConfigPathResolver.useConfigDir(tempDir);
 
-        try (ConfigHolder<RelativeBaseConfig> holder =
-                 LiteConfig.holder(RelativeBaseConfig.class).create()) {
+        try (ConfigHandle<RelativeBaseConfig> handle =
+                 LiteConfig.handle(RelativeBaseConfig.class).create()) {
             assertEquals(tempDir.resolve("custom").toAbsolutePath().normalize(),
-                holder.path().orElseThrow().getParent());
+                handle.path().orElseThrow().getParent());
         }
     }
 
     @Test
-    void testWorldHolderBuildsDefaultsWithoutAWorldOrInstallationFile(@TempDir Path tempDir)
+    void testWorldHandleBuildsDefaultsWithoutAWorldOrInstallationFile(@TempDir Path tempDir)
         throws IOException {
         List<Integer> events = new ArrayList<>();
-        try (ConfigHolder<WorldConfig> holder =
-                 TestFixtures.holder(WorldConfig.class, tempDir).label("owner")
+        try (ConfigHandle<WorldConfig> handle =
+                 TestFixtures.handle(WorldConfig.class, tempDir).label("owner")
                      .onUpdate(state -> events.add(state.value))
                      .onLoad(state -> events.add(state.value))
                      .onSave(state -> events.add(state.value)).create()) {
-            assertEquals(ConfigType.WORLD, holder.type());
-            assertFalse(holder.isActive());
-            assertEquals(7, holder.data().value);
-            assertTrue(holder.path().isEmpty());
-            assertTrue(holder.pending().isEmpty());
-            assertFalse(holder.update(state -> state.value = 9).accepted());
-            holder.load();
-            holder.save();
-            assertEquals(7, holder.data().value);
+            assertEquals(ConfigType.WORLD, handle.type());
+            assertFalse(handle.isActive());
+            assertEquals(7, handle.data().value);
+            assertTrue(handle.path().isEmpty());
+            assertTrue(handle.pending().isEmpty());
+            assertFalse(handle.update(state -> state.value = 9).accepted());
+            handle.load();
+            handle.save();
+            assertEquals(7, handle.data().value);
             assertTrue(events.isEmpty());
             try (var files = Files.list(tempDir)) {
                 assertEquals(0, files.count());
@@ -96,57 +96,25 @@ class ConfigBuilderTest {
     @Test
     void testNullEventsRegisterNothingAndKeepTheBuilder(@TempDir Path tempDir) {
         ConfigBuilder<TestFixtures.SimpleConfig> builder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod");
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir).label("mod");
         assertSame(builder, builder.onUpdate(null));
         assertSame(builder, builder.onLoad(null));
         assertSame(builder, builder.onSave(null));
-        try (ConfigHolder<TestFixtures.SimpleConfig> holder = builder.create()) {
-            assertSame(ConfigSubscription.NONE, holder.onUpdate(null));
-            assertSame(ConfigSubscription.NONE, holder.onLoad(null));
-            assertSame(ConfigSubscription.NONE, holder.onSave(null));
-            assertTrue(holder.updateAndSave(state -> state.value = 2).accepted());
-            holder.load();
-            assertEquals(2, holder.data().value);
+        try (ConfigHandle<TestFixtures.SimpleConfig> handle = builder.create()) {
+            assertSame(ConfigSubscription.NONE, handle.onUpdate(null));
+            assertSame(ConfigSubscription.NONE, handle.onLoad(null));
+            assertSame(ConfigSubscription.NONE, handle.onSave(null));
+            assertTrue(handle.updateAndSave(state -> state.value = 2).accepted());
+            handle.load();
+            assertEquals(2, handle.data().value);
         }
     }
 
     @Test
-    void testAnnotationControlsReadOnlyAcrossBuilders(@TempDir Path tempDir) {
-        ConfigHolder<TestFixtures.SimpleConfig> mutable = TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+    void testDistinctBuildersReturnTheSameHandleForOneRegistration(@TempDir Path tempDir) {
+        ConfigHandle<TestFixtures.SimpleConfig> first = TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
             .label("mod").create();
-        assertTrue(mutable.update(config -> config.value = 5).accepted());
-
-        ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> readOnly =
-            TestFixtures.holder(TestFixtures.ReadOnlyConfigWithExtension.class, tempDir)
-                .label("mod").create();
-        assertFalse(readOnly.update(config -> config.value = 6).accepted(),
-            "the annotation must refuse changes");
-        ConfigHolder<TestFixtures.ReadOnlyConfigWithExtension> second =
-            TestFixtures.holder(TestFixtures.ReadOnlyConfigWithExtension.class, tempDir)
-                .label("mod").create();
-        assertSame(readOnly.data(), second.data());
-        assertSame(readOnly, second);
-        assertFalse(second.update(config -> config.value = 7).accepted(),
-            "a second builder must not bypass the registration's read-only rule");
-        assertFalse(second.updateAndSave(config -> config.value = 8).accepted());
-        assertEquals(1, readOnly.data().value);
-    }
-
-    @Test
-    void testReadOnlyHolderThrowsUnderAStrictUpdatePolicy(@TempDir Path tempDir) {
-        ConfigHolder<TestFixtures.StrictReadOnlyConfigWithExtension> readOnly =
-            TestFixtures.holder(TestFixtures.StrictReadOnlyConfigWithExtension.class, tempDir)
-            .label("mod")
-            .create();
-
-        assertThrows(LiteConfigException.class, () -> readOnly.update(config -> config.value = 5));
-    }
-
-    @Test
-    void testDistinctBuildersReturnTheSameHolderForOneRegistration(@TempDir Path tempDir) {
-        ConfigHolder<TestFixtures.SimpleConfig> first = TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
-            .label("mod").create();
-        ConfigHolder<TestFixtures.SimpleConfig> second = TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> second = TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
             .label("mod").create();
 
         assertSame(first, second);
@@ -156,15 +124,15 @@ class ConfigBuilderTest {
     }
 
     @Test
-    void testRepeatedCreateReturnsTheSameHolderAndAppendsBuilderEvents(@TempDir Path tempDir) {
+    void testRepeatedCreateReturnsTheSameHandleAndAppendsBuilderEvents(@TempDir Path tempDir) {
         List<String> events = new ArrayList<>();
         ConfigBuilder<TestFixtures.SimpleConfig> builder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod")
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir).label("mod")
                 .onUpdate(state -> events.add("first-" + state.value));
-        try (ConfigHolder<TestFixtures.SimpleConfig> first = builder.create()) {
+        try (ConfigHandle<TestFixtures.SimpleConfig> first = builder.create()) {
             assertSame(first, builder.create());
-            ConfigHolder<TestFixtures.SimpleConfig> later =
-                TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod")
+            ConfigHandle<TestFixtures.SimpleConfig> later =
+                TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir).label("mod")
                     .onUpdate(state -> events.add("later-" + state.value)).create();
             assertSame(first, later);
 
@@ -175,17 +143,17 @@ class ConfigBuilderTest {
     }
 
     @Test
-    void testSameBuilderCreatesAFreshHolderAfterClose(@TempDir Path tempDir) {
+    void testSameBuilderCreatesAFreshHandleAfterClose(@TempDir Path tempDir) {
         ConfigBuilder<TestFixtures.SimpleConfig> builder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod");
-        ConfigHolder<TestFixtures.SimpleConfig> original = builder.create();
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir).label("mod");
+        ConfigHandle<TestFixtures.SimpleConfig> original = builder.create();
         original.update(state -> state.value = 9);
         original.close();
 
-        try (ConfigHolder<TestFixtures.SimpleConfig> reopened = builder.create()) {
+        try (ConfigHandle<TestFixtures.SimpleConfig> reopened = builder.create()) {
             assertNotSame(original, reopened);
             assertEquals(1, reopened.data().value);
-            assertEquals(ConfigError.HOLDER_CLOSED,
+            assertEquals(ConfigError.HANDLE_CLOSED,
                 assertThrows(LiteConfigException.class, original::copy).error());
             original.close();
             assertTrue(reopened.update(state -> state.value = 7).accepted());
@@ -196,8 +164,8 @@ class ConfigBuilderTest {
     void testOnUpdateFiresOnAcceptedUpdateButNotOnBuildLoad(@TempDir Path tempDir) {
         List<Integer> seen = new ArrayList<>();
 
-        ConfigHolder<TestFixtures.SimpleConfig> holder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> handle =
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .onUpdate(state -> {
                     throw new IllegalStateException("a broken listener must not stop the others");
@@ -205,10 +173,10 @@ class ConfigBuilderTest {
                 .onUpdate(state -> seen.add(state.value))
                 .create();
 
-        assertTrue(seen.isEmpty(), "building a holder is not a change");
+        assertTrue(seen.isEmpty(), "building a handle is not a change");
 
-        holder.updateAndSave(config -> config.value = 5);
-        holder.load();
+        handle.updateAndSave(config -> config.value = 5);
+        handle.load();
 
         assertEquals(List.of(5), seen);
     }
@@ -217,16 +185,16 @@ class ConfigBuilderTest {
     void testOnLoadFiresAfterSuccessfulLoadOnly(@TempDir Path tempDir) {
         List<Integer> seen = new ArrayList<>();
 
-        ConfigHolder<TestFixtures.SimpleConfig> holder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> handle =
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .onLoad(state -> seen.add(state.value))
                 .create();
 
         assertTrue(seen.isEmpty(), "build-time load must not fire onLoad");
 
-        holder.update(config -> config.value = 7);
-        holder.load();
+        handle.update(config -> config.value = 7);
+        handle.load();
 
         assertEquals(List.of(1), seen, "onLoad fires once, with the value read from disk");
     }
@@ -235,36 +203,36 @@ class ConfigBuilderTest {
     void testOnSaveFiresAfterEveryPersistOperation(@TempDir Path tempDir) {
         List<Integer> seen = new ArrayList<>();
 
-        ConfigHolder<TestFixtures.SimpleConfig> holder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> handle =
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .onSave(state -> seen.add(state.value))
                 .create();
 
-        holder.update(config -> config.value = 3);
-        holder.save();
-        holder.updateAndSave(config -> config.value = 9);
+        handle.update(config -> config.value = 3);
+        handle.save();
+        handle.updateAndSave(config -> config.value = 9);
 
         assertEquals(List.of(3, 9), seen);
     }
 
     @Test
-    void testRegistersListenersAfterHolderCreation(@TempDir Path tempDir) {
+    void testRegistersListenersAfterHandleCreation(@TempDir Path tempDir) {
         List<Integer> updates = new ArrayList<>();
         List<Integer> loads   = new ArrayList<>();
         List<Integer> saves   = new ArrayList<>();
 
-        ConfigHolder<TestFixtures.SimpleConfig> holder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> handle =
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .create();
 
-        holder.onUpdate(state -> updates.add(state.value));
-        holder.onLoad(state -> loads.add(state.value));
-        holder.onSave(state -> saves.add(state.value));
+        handle.onUpdate(state -> updates.add(state.value));
+        handle.onLoad(state -> loads.add(state.value));
+        handle.onSave(state -> saves.add(state.value));
 
-        holder.updateAndSave(config -> config.value = 6);
-        holder.load();
+        handle.updateAndSave(config -> config.value = 6);
+        handle.load();
 
         assertEquals(List.of(6), updates);
         assertEquals(List.of(6), loads, "load re-reads the file written by updateAndSave");
@@ -274,60 +242,60 @@ class ConfigBuilderTest {
     @Test
     void testRemovesSubscriptionsIndependently(@TempDir Path tempDir) {
         List<Integer> updates = new ArrayList<>();
-        ConfigHolder<TestFixtures.SimpleConfig> holder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> handle =
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .create();
-        ConfigSubscription explicit = holder.onUpdate(
+        ConfigSubscription explicit = handle.onUpdate(
             state -> updates.add(state.value));
-        ConfigSubscription second = holder.onUpdate(
+        ConfigSubscription second = handle.onUpdate(
             state -> updates.add(state.value * 10));
 
-        holder.update(state -> state.value = 2);
+        handle.update(state -> state.value = 2);
         explicit.close();
         explicit.close();
-        holder.update(state -> state.value = 3);
+        handle.update(state -> state.value = 3);
         second.close();
-        holder.update(state -> state.value = 4);
+        handle.update(state -> state.value = 4);
 
         assertEquals(List.of(2, 20, 30), updates);
     }
 
     @Test
-    void testClosingHolderRemovesAllListeners(@TempDir Path tempDir) {
+    void testClosingHandleRemovesAllListeners(@TempDir Path tempDir) {
         List<Integer> updates = new ArrayList<>();
-        ConfigHolder<TestFixtures.SimpleConfig> holder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> handle =
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .onUpdate(state -> updates.add(state.value))
                 .create();
 
-        TestFixtures.SimpleConfig published = holder.data();
-        holder.close();
-        assertSame(published, holder.data());
-        assertEquals(ConfigError.HOLDER_CLOSED,
-            assertThrows(LiteConfigException.class, holder::metadata).error());
+        TestFixtures.SimpleConfig published = handle.data();
+        handle.close();
+        assertSame(published, handle.data());
+        assertEquals(ConfigError.HANDLE_CLOSED,
+            assertThrows(LiteConfigException.class, handle::metadata).error());
 
         LiteConfigException failure = assertThrows(
             LiteConfigException.class,
-            () -> holder.update(state -> state.value = 2));
+            () -> handle.update(state -> state.value = 2));
 
         assertTrue(updates.isEmpty());
-        assertEquals(ConfigError.HOLDER_CLOSED, failure.error());
+        assertEquals(ConfigError.HANDLE_CLOSED, failure.error());
     }
 
     @Test
     void testEventsRunOnceSynchronouslyOnTheCaller(@TempDir Path tempDir) {
         List<Integer> updates = new ArrayList<>();
         Thread caller = Thread.currentThread();
-        try (ConfigHolder<TestFixtures.SimpleConfig> holder =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        try (ConfigHandle<TestFixtures.SimpleConfig> handle =
+                 TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                      .label("mod")
                      .onUpdate(state -> {
                          assertEquals(caller, Thread.currentThread());
                          updates.add(state.value);
                      }).create()) {
-            holder.update(state -> state.value = 2);
+            handle.update(state -> state.value = 2);
             assertEquals(List.of(2), updates);
         }
     }
@@ -335,57 +303,57 @@ class ConfigBuilderTest {
     @Test
     void testEventsReceiveIsolatedPublishedSnapshots(@TempDir Path tempDir) {
         List<TestFixtures.SimpleConfig> updates = new ArrayList<>();
-        try (ConfigHolder<TestFixtures.SimpleConfig> holder =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        try (ConfigHandle<TestFixtures.SimpleConfig> handle =
+                 TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                      .label("mod")
                      .onUpdate(updates::add).create()) {
 
-            holder.update(state -> state.value = 2);
-            holder.update(state -> state.value = 3);
+            handle.update(state -> state.value = 2);
+            handle.update(state -> state.value = 3);
 
-            assertEquals(3, holder.data().value);
+            assertEquals(3, handle.data().value);
             assertEquals(List.of(2, 3), updates.stream().map(state -> state.value).toList());
             updates.getFirst().value = 99;
-            assertEquals(3, holder.copy().value, "an old published view cannot mutate canonical state");
+            assertEquals(3, handle.copy().value, "an old published view cannot mutate canonical state");
         }
     }
 
     @Test
     void testSynchronousEventsCanStartNestedOperationsAfterPublication(@TempDir Path tempDir) {
-        try (ConfigHolder<TestFixtures.SimpleConfig> holder =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod").create()) {
+        try (ConfigHandle<TestFixtures.SimpleConfig> handle =
+                 TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir).label("mod").create()) {
             List<Integer> events = new ArrayList<>();
-            holder.onUpdate(state -> {
-                assertSame(state, holder.data());
+            handle.onUpdate(state -> {
+                assertSame(state, handle.data());
                 events.add(state.value);
                 if (state.value == 4) {
-                    assertTrue(holder.update(next -> next.value = 99).accepted());
+                    assertTrue(handle.update(next -> next.value = 99).accepted());
                 }
             });
-            assertTrue(holder.update(state -> state.value = 4).accepted());
-            assertEquals(99, holder.data().value);
+            assertTrue(handle.update(state -> state.value = 4).accepted());
+            assertEquals(99, handle.data().value);
             assertEquals(List.of(4, 99), events);
         }
     }
 
     @Test
-    void testClosingHolderRemovesEventsFromASharedRegistration(@TempDir Path tempDir) {
+    void testClosingHandleRemovesEventsFromASharedRegistration(@TempDir Path tempDir) {
         List<Integer> updates = new ArrayList<>();
-        ConfigHolder<TestFixtures.SimpleConfig> holder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> handle =
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .onUpdate(state -> updates.add(state.value)).create();
-        try (ConfigHolder<TestFixtures.SimpleConfig> other =
-                 TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir).label("mod").create()) {
-            holder.update(state -> state.value = 2);
-            holder.close();
-            assertEquals(ConfigError.HOLDER_CLOSED,
+        try (ConfigHandle<TestFixtures.SimpleConfig> other =
+                 TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir).label("mod").create()) {
+            handle.update(state -> state.value = 2);
+            handle.close();
+            assertEquals(ConfigError.HANDLE_CLOSED,
                 assertThrows(LiteConfigException.class,
                     () -> other.update(state -> state.value = 3)).error());
             assertSame(ConfigSubscription.NONE, other.onUpdate(state -> updates.add(state.value)));
             assertEquals(List.of(2), updates);
         } finally {
-            holder.close();
+            handle.close();
         }
     }
 
@@ -393,14 +361,14 @@ class ConfigBuilderTest {
     void testDoesNotNotifyListenersWhenALoadFallsBackToDefaults(@TempDir Path tempDir) throws IOException {
         List<Integer> seen = new ArrayList<>();
 
-        ConfigHolder<TestFixtures.SimpleConfig> holder =
-            TestFixtures.holder(TestFixtures.SimpleConfig.class, tempDir)
+        ConfigHandle<TestFixtures.SimpleConfig> handle =
+            TestFixtures.handle(TestFixtures.SimpleConfig.class, tempDir)
                 .label("mod")
                 .onLoad(state -> seen.add(state.value))
                 .create();
 
         Files.writeString(tempDir.resolve("simple.json5"), "{ not a config");
-        holder.load();
+        handle.load();
 
         assertTrue(seen.isEmpty(), "a swallowed failure is not a change worth announcing");
     }
@@ -409,34 +377,34 @@ class ConfigBuilderTest {
     void testDoesNotNotifyListenersWhenAnUpdateIsRejected(@TempDir Path tempDir) {
         List<Integer> seen = new ArrayList<>();
 
-        ConfigHolder<TestFixtures.ConfigWithExtension> holder =
-            TestFixtures.holder(TestFixtures.ConfigWithExtension.class, tempDir)
+        ConfigHandle<TestFixtures.ConfigWithExtension> handle =
+            TestFixtures.handle(TestFixtures.ConfigWithExtension.class, tempDir)
                 .label("mod")
                 .onUpdate(state -> seen.add(state.value))
                 .create();
 
-        assertFalse(holder.update(config -> config.value = -1).accepted());
+        assertFalse(handle.update(config -> config.value = -1).accepted());
         assertTrue(seen.isEmpty());
     }
 
     @Test
-    void testRunsTheConfigsOwnMigrationsWhenTheHolderLoads(@TempDir Path tempDir) throws IOException {
+    void testRunsTheConfigsOwnMigrationsWhenTheHandleLoads(@TempDir Path tempDir) throws IOException {
         Files.createDirectories(tempDir);
         Files.writeString(tempDir.resolve("versioned.json5"), "{\"hudScale\":7}");
 
-        ConfigHolder<TestFixtures.VersionedConfig> holder =
-            TestFixtures.holder(TestFixtures.VersionedConfig.class, tempDir)
+        ConfigHandle<TestFixtures.VersionedConfig> handle =
+            TestFixtures.handle(TestFixtures.VersionedConfig.class, tempDir)
                 .label("mod")
                 .create();
 
-        assertEquals(7, holder.data().hud.scale);
-        assertEquals("default", holder.data().profile);
+        assertEquals(7, handle.data().hud.scale);
+        assertEquals("default", handle.data().profile);
     }
 
     @Test
     void testRejectsAConfigWithBrokenMigrationDeclarations(@TempDir Path tempDir) {
         ConfigBuilder<TestFixtures.InstanceMigrationConfig> builder =
-            TestFixtures.holder(TestFixtures.InstanceMigrationConfig.class, tempDir)
+            TestFixtures.handle(TestFixtures.InstanceMigrationConfig.class, tempDir)
                 .label("mod");
 
         assertThrows(LiteConfigException.class, builder::create);
@@ -444,16 +412,16 @@ class ConfigBuilderTest {
 
     @Test
     void testRejectsMissingArgumentsAndInvalidPath() {
-        assertThrows(LiteConfigException.class, () -> LiteConfig.holder(null));
+        assertThrows(LiteConfigException.class, () -> LiteConfig.handle(null));
         assertThrows(
             LiteConfigException.class,
-            () -> LiteConfig.holder(InvalidBaseConfig.class).create()
+            () -> LiteConfig.handle(InvalidBaseConfig.class).create()
         );
         ConfigBuilder<TestFixtures.SimpleConfig> invalidLabel =
-            LiteConfig.holder(TestFixtures.SimpleConfig.class).label(" ");
+            LiteConfig.handle(TestFixtures.SimpleConfig.class).label(" ");
         assertThrows(LiteConfigException.class, invalidLabel::create);
         assertThrows(LiteConfigException.class,
-            () -> LiteConfig.holder(TestFixtures.SimpleConfig.class).label(null).create());
+            () -> LiteConfig.handle(TestFixtures.SimpleConfig.class).label(null).create());
     }
 
     @Config(name = "relative", baseDir = "custom")

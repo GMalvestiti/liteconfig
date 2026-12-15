@@ -3,17 +3,20 @@ package com.gmalvestiti.minecraft.liteconfig.api.spi;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * One failed validation rule, as a value object.
  *
- * <p>Reach for {@link #of(String, String)} first — most rules need only an id and a message:
+ * <p>Use {@link #of(String, String)} for a rule without a known property path, or
+ * {@link #atPath(String, String, String)} when the invalid config property is known:
  *
  * <pre>{@code
  * @Override
  * public void validate(List<Violation> violations) {
  *     if (maxItems < 1 || maxItems > 64) {
- *         violations.add(Violation.of("max-items.range", "maxItems must be 1..64, was " + maxItems));
+ *         violations.add(Violation.atPath(
+ *             "max-items.range", "maxItems", "maxItems must be 1..64, was " + maxItems));
  *     }
  * }
  * }</pre>
@@ -28,7 +31,7 @@ import java.util.Objects;
  * <p>The runner gathers every violation under the root and folds the messages into a single
  * {@link ConfigError#VALIDATION_FAILED} failure, which the read or update policy may throw or
  * degrade. The objects survive either way: on {@code LiteConfigException.violations()} when it
- * throws, and in the {@code UpdateResult} returned when a fallback policy discards the candidate.
+ * throws, and in the {@code OperationResult} returned when a fallback policy discards the candidate.
  */
 public interface Violation {
 
@@ -43,6 +46,20 @@ public interface Violation {
      */
     static Violation of(String id, String message) {
         return new Default(id, message);
+    }
+
+    /**
+     * Creates a validation failure associated with a config property.
+     *
+     * @param id stable identifier for the rule; must not be {@code null} or blank
+     * @param path dotted config property path; must not be {@code null} or blank
+     * @param message what went wrong and how to fix it; must not be {@code null}
+     * @return an immutable violation with a property path
+     * @throws NullPointerException if any argument is {@code null}
+     * @throws IllegalArgumentException if {@code id} or {@code path} is blank
+     */
+    static Violation atPath(String id, String path, String message) {
+        return new AtPath(id, path, message);
     }
 
     /**
@@ -62,11 +79,21 @@ public interface Violation {
     String message();
 
     /**
+     * Returns the config property targeted by this violation, when known.
+     *
+     * <p>The default preserves compatibility with custom violations that do not identify a
+     * property. Built-in property constraints report the persisted dotted path.
+     *
+     * @return the property path, or empty when the rule is not tied to one property
+     */
+    default Optional<String> path() {
+        return Optional.empty();
+    }
+
+    /**
      * What {@link #of(String, String)} hands back.
      *
      * <p>Public so callers can pattern-match on it; go through the factory to create one.
-     * The constructor rejects up front what the runner would otherwise report later as a
-     * validator defect.
      *
      * @param id stable identifier for the rule; never {@code null} or blank
      * @param message the rendered message; never {@code null}
@@ -83,6 +110,35 @@ public interface Violation {
             if (id.isBlank()) {
                 throw new IllegalArgumentException("violation id must not be blank");
             }
+        }
+    }
+
+    /**
+     * A violation associated with one persisted property path.
+     *
+     * @param id stable rule identifier; never {@code null} or blank
+     * @param propertyPath dotted config property path; never {@code null} or blank
+     * @param message rendered failure message; never {@code null}
+     */
+    record AtPath(String id, String propertyPath, String message) implements Violation {
+
+        /**
+         * Validates the identifier, target path, and message.
+         *
+         * @throws NullPointerException if any argument is {@code null}
+         * @throws IllegalArgumentException if {@code id} or {@code propertyPath} is blank
+         */
+        public AtPath {
+            new Default(id, message);
+            Objects.requireNonNull(propertyPath, "propertyPath");
+            if (propertyPath.isBlank()) {
+                throw new IllegalArgumentException("property path must not be blank");
+            }
+        }
+
+        @Override
+        public Optional<String> path() {
+            return Optional.of(propertyPath);
         }
     }
 }

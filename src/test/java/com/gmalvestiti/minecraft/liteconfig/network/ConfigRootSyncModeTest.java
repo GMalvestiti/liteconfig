@@ -1,16 +1,16 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
-import com.gmalvestiti.minecraft.liteconfig.context.ConfigModel;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigModel;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
-import com.gmalvestiti.minecraft.liteconfig.metadata.DeclaredConfig;
+import com.gmalvestiti.minecraft.liteconfig.internal.schema.DeclaredConfig;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +32,7 @@ class ConfigRootSyncModeTest {
     void rootDefaultsToDisabledWhileEntriesContinueToInherit() throws NoSuchMethodException {
         assertEquals(SyncMode.class, Config.class.getDeclaredMethod("sync").getReturnType());
         assertEquals(SyncMode.DISABLED, DefaultRoot.class.getAnnotation(Config.class).sync());
-        assertEquals(SyncMode.INHERIT, Entry.class.getDeclaredMethod("sync").getDefaultValue());
+        assertEquals(SyncMode.INHERIT, Property.class.getDeclaredMethod("sync").getDefaultValue());
         assertFalse(DeclaredConfig.of(DefaultRoot.class).sync());
         assertTrue(ConfigModel.of(DefaultRoot.class, new ConfigScope("mod")).metadata().synced().isEmpty());
     }
@@ -63,7 +63,7 @@ class ConfigRootSyncModeTest {
         Path base = directory.resolve("not-created");
 
         LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> TestFixtures.holder(InheritedRoot.class, base).label("mod").create());
+            () -> TestFixtures.handle(InheritedRoot.class, base).label("mod").create());
 
         assertEquals(ConfigError.INVALID_CONFIG_SYNC, failure.error());
         assertFalse(Files.exists(base));
@@ -72,9 +72,9 @@ class ConfigRootSyncModeTest {
     @Test
     void clientRootRemainsLocalEvenWhenRootAndFieldSyncAreEnabled(@TempDir Path directory) {
 
-        try (ConfigHolder<ClientRoot> holder = TestFixtures.holder(ClientRoot.class, directory)
+        try (ConfigHandle<ClientRoot> handle = TestFixtures.handle(ClientRoot.class, directory)
             .label("mod").create()) {
-            assertEquals(7, holder.data().value);
+            assertEquals(7, handle.data().value);
             assertTrue(ConfigSyncRegistry.values().isEmpty());
             assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
         }
@@ -88,14 +88,14 @@ class ConfigRootSyncModeTest {
     @Config(name = "disabled-root", sync = SyncMode.DISABLED)
     static class DisabledRoot {
         public int inherited = 1;
-        @Entry(sync = SyncMode.ENABLED)
+        @Property(sync = SyncMode.ENABLED)
         public int selected = 2;
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         public Section excluded = new Section();
     }
 
     static class Section {
-        @Entry(sync = SyncMode.ENABLED)
+        @Property(sync = SyncMode.ENABLED)
         public int selected = 3;
     }
 
@@ -106,7 +106,7 @@ class ConfigRootSyncModeTest {
 
     @Config(name = "client-root", type = ConfigType.CLIENT, sync = SyncMode.ENABLED)
     static class ClientRoot {
-        @Entry(sync = SyncMode.ENABLED)
+        @Property(sync = SyncMode.ENABLED)
         public int value = 7;
     }
 }

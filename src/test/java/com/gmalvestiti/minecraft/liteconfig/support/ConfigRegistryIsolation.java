@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Collection;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,35 +33,31 @@ public final class ConfigRegistryIsolation implements BeforeEachCallback, AfterE
 
     public static void beforeGameStartup() throws ReflectiveOperationException {
         setStaticField(ClientConfigSync.class, "PLATFORM", null);
+        setStaticField(ConfigSyncRegistry.class, "CLIENT_RUNTIME", null);
         setStaticField(CommonServerPlatform.class, "CURRENT", null);
     }
 
     private static void resetRegistries() throws ReflectiveOperationException {
+        TestSyncPlatform.reset();
         Map<?, ?> registrations = (Map<?, ?>) staticField(ConfigRegistry.class, "REGISTRATIONS").get(null);
-        for (Object slot : registrations.values()) {
+        for (Object slot : new ArrayList<>(registrations.values())) {
             RegisteredConfig<?> registration =
                 (RegisteredConfig<?>) staticField(slot.getClass(), "value").get(slot);
             if (registration != null) {
-                registration.holderEvents().close();
-                registration.model().listeners().close();
+                registration.access().close();
             }
         }
-        clearStaticMap(ConfigRegistry.class, "REGISTRATIONS");
+        registrations.clear();
         Object ownership = staticField(ConfigRegistry.class, "OWNERSHIP").get(null);
         clearMap(staticField(ownership.getClass(), "owners").get(ownership));
         setStaticField(ConfigRegistry.class, "activeWorldRoot", null);
         setStaticField(ConfigRegistry.class, "worldVersion", 0L);
 
-        clearStaticMap(ConfigSyncRegistry.class, "SYNCED");
-        clearStaticMap(ConfigSyncRegistry.class, "LOCAL");
-        TestSyncPlatform.reset();
+        clearMap(staticField(ConfigSyncRegistry.class, "SYNCED").get(null));
+        clearMap(staticField(ConfigSyncRegistry.class, "LOCAL").get(null));
         ClientConfigSync.resetClientConnection();
         clearCollection(staticField(LiteConfig.codecs().getClass(), "plannedTypes")
             .get(LiteConfig.codecs()));
-    }
-
-    private static void clearStaticMap(Class<?> owner, String name) throws ReflectiveOperationException {
-        clearMap(staticField(owner, name).get(null));
     }
 
     private static void clearMap(Object value) {

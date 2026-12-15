@@ -3,26 +3,35 @@ package com.gmalvestiti.minecraft.liteconfig.network;
 import com.gmalvestiti.minecraft.liteconfig.LiteConfigCommon;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
 import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
 
+import java.lang.ref.WeakReference;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.lang.ref.WeakReference;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public final class ConfigSyncRegistry {
 
     private static final Map<String, SyncedConfig<?>> SYNCED = new ConcurrentHashMap<>();
     private static final Map<String, SyncedConfig<?>> LOCAL = new HashMap<>();
+    private static volatile ClientRuntime CLIENT_RUNTIME;
 
     private ConfigSyncRegistry() {}
 
-    static boolean runtimeAvailable() {
+    public static boolean runtimeAvailable() {
         return ServerConfigSync.serverMainThreadExecutor() != null
-            || ClientConfigSync.availableMainThreadExecutor() != null;
+            || CLIENT_RUNTIME != null;
+    }
+
+    static void bindClientRuntime(Executor executor, Consumer<SyncedConfig<?>> onActivation) {
+        CLIENT_RUNTIME = new ClientRuntime(executor, onActivation);
+        activate();
     }
 
     static SyncedConfig<?> get(String id) {
@@ -41,99 +50,39 @@ public final class ConfigSyncRegistry {
 
     public static void refreshLocalContext(RegisteredConfig<?> config) {
         synchronized (SYNCED) {
-            SyncedConfig<?> synced = SYNCED.get(config.model().syncId());
-            if (synced != null && synced.wraps(config)) {
-                updateLocalAdmission(config, synced);
+            SyncedConfig<?> root = SYNCED.get(config.model().syncId());
+            if (root != null && root.wraps(config)) {
+                updateLocalAdmission(config, root);
             }
-        }
-    }
-
-    private static void updateLocalAdmission(RegisteredConfig<?> config, SyncedConfig<?> synced) {
-        if (!config.isLocallyWritable()) {
-            LOCAL.remove(synced.id(), synced);
-        } else if (!LOCAL.containsKey(synced.id())) {
-            if (LOCAL.size() >= ConfigSyncProtocol.MAX_MANIFEST_ENTRIES) {
-                throw config.model().scope().exception(ConfigError.SYNC_MANIFEST_FULL,
-                    synced.id(), LOCAL.size() + 1, ConfigSyncProtocol.MAX_MANIFEST_ENTRIES);
-            }
-            LOCAL.put(synced.id(), synced);
-        }
-    }
-
-    private static boolean remove(SyncedConfig<?> synced) {
-        synchronized (SYNCED) {
-            if (!SYNCED.remove(synced.id(), synced)) {
-                return false;
-            }
-            LOCAL.remove(synced.id(), synced);
-            return true;
         }
     }
 
     public static void register(RegisteredConfig<?> config) {
-        if (config.model().metadata().synced().isEmpty()) {
+        SyncedConfig<?> synced = admit(config);
+        if (synced == null) {
             return;
         }
-
-        if (config.pathResolver().type() == ConfigType.CLIENT) {
-            config.model().scope().logWarning(
-                "Config %s is CLIENT-owned, so its sync settings are ignored; use ConfigType.SERVER or WORLD to sync"
-                    .formatted(config.model().typeName())
-            );
-            return;
-        }
-
-        SyncedConfig<?> synced = config.writing(() -> {
-            SyncedConfig<?> candidate = SyncedConfig.of(config);
-
-            synchronized (SYNCED) {
-                SyncedConfig<?> existing = SYNCED.get(candidate.id());
-                if (existing != null) {
-                    if (!existing.wraps(config)) {
-                        throw config.model().scope().exception(ConfigError.CONFLICTING_SYNC_ROOT, candidate.id());
-                    }
-                    return existing;
-                }
-                updateLocalAdmission(config, candidate);
-                SYNCED.put(candidate.id(), candidate);
-            }
-
-            try {
-                candidate.registerLocalChangeBroadcast();
-            } catch (RuntimeException | Error failure) {
-                remove(candidate);
-                throw failure;
-            }
-            return candidate;
-        });
 
         try {
             WeakReference<SyncedConfig<?>> reference = new WeakReference<>(synced);
             runOnMainThread(() -> {
                 SyncedConfig<?> current = reference.get();
-                if (current != null) {
-                    if (activateQuietly(current)) {
-                        ServerConfigSync.announce(current);
-                    }
+                if (current != null && activateQuietly(current)) {
+                    ServerConfigSync.announce(current);
                 }
             });
         } catch (RuntimeException | Error failure) {
-            if (remove(synced)) {
-                synced.close();
-            }
+            removeAndClose(synced);
             throw failure;
         }
     }
 
     public static void unregister(RegisteredConfig<?> config) {
-        SyncedConfig<?> synced = SYNCED.get(config.model().syncId());
-
-        if (synced == null || !synced.wraps(config) || !remove(synced)) {
-            return;
+        SyncedConfig<?> root = SYNCED.get(config.model().syncId());
+        if (root != null && root.wraps(config) && remove(root)) {
+            root.close();
+            ServerConfigSync.refreshManifest();
         }
-
-        synced.close();
-        ServerConfigSync.refreshManifest();
     }
 
     public static void activate() {
@@ -151,7 +100,7 @@ public final class ConfigSyncRegistry {
 
     private static boolean activateQuietly(SyncedConfig<?> synced) {
         try {
-            activate(synced);
+            activateRoot(synced);
             return true;
         } catch (RuntimeException | Error failure) {
             LiteConfigCommon.error("Config sync disabled for " + synced.id(), failure);
@@ -159,42 +108,122 @@ public final class ConfigSyncRegistry {
         }
     }
 
-    private static void activate(SyncedConfig<?> synced) {
+    private static void activateRoot(SyncedConfig<?> synced) {
         if (SYNCED.get(synced.id()) != synced) {
             return;
         }
 
         try {
             synced.activate();
-            ClientConfigSync.requestIfAdvertised(synced);
-        } catch (RuntimeException | Error failure) {
-            if (remove(synced)) {
-                synced.close();
+            ClientRuntime clientRuntime = CLIENT_RUNTIME;
+            if (clientRuntime != null) {
+                clientRuntime.onActivation().accept(synced);
             }
-
+        } catch (RuntimeException | Error failure) {
+            removeAndClose(synced);
             throw failure;
         }
     }
 
-    private static void runOnMainThread(Runnable task) {
-        Executor server = ServerConfigSync.serverMainThreadExecutor();
+    private static SyncedConfig<?> admit(RegisteredConfig<?> config) {
+        if (config.model().metadata().synced().isEmpty()) {
+            return null;
+        }
 
-        if (server != null) {
-            server.execute(() -> {
-                if (ServerConfigSync.serverMainThreadExecutor() == server) {
-                    task.run();
+        if (config.pathResolver().type() == ConfigType.CLIENT) {
+            config.model().scope().logWarning(
+                "Config %s is CLIENT-owned, so its sync settings are ignored; use ConfigType.SERVER or WORLD to sync"
+                    .formatted(config.model().typeName())
+            );
+            return null;
+        }
+
+        return config.writing(() -> track(config));
+    }
+
+    private static SyncedConfig<?> track(RegisteredConfig<?> config) {
+        SyncedConfig<?> candidate = SyncedConfig.of(config);
+
+        synchronized (SYNCED) {
+            SyncedConfig<?> existing = SYNCED.get(candidate.id());
+            if (existing != null) {
+                if (!existing.wraps(config)) {
+                    throw config.model().scope().exception(ConfigError.CONFLICTING_SYNC_ROOT, candidate.id());
                 }
-            });
+                return existing;
+            }
+            updateLocalAdmission(config, candidate);
+            SYNCED.put(candidate.id(), candidate);
+        }
+
+        try {
+            candidate.registerLocalChangeBroadcast(() -> ServerConfigSync.scheduleBroadcast(candidate));
+        } catch (RuntimeException | Error failure) {
+            remove(candidate);
+            throw failure;
+        }
+        return candidate;
+    }
+
+    private static void updateLocalAdmission(RegisteredConfig<?> config, SyncedConfig<?> root) {
+        if (!config.isLocallyWritable()) {
+            LOCAL.remove(root.id(), root);
+        } else if (!LOCAL.containsKey(root.id())) {
+            if (LOCAL.size() >= ConfigSyncProtocol.MAX_MANIFEST_ENTRIES) {
+                throw config.model().scope().exception(ConfigError.SYNC_MANIFEST_FULL,
+                    root.id(), LOCAL.size() + 1, ConfigSyncProtocol.MAX_MANIFEST_ENTRIES);
+            }
+            LOCAL.put(root.id(), root);
+        }
+    }
+
+    private static boolean remove(SyncedConfig<?> root) {
+        synchronized (SYNCED) {
+            if (!SYNCED.remove(root.id(), root)) {
+                return false;
+            }
+            LOCAL.remove(root.id(), root);
+            return true;
+        }
+    }
+
+    private static void removeAndClose(SyncedConfig<?> root) {
+        if (remove(root)) {
+            root.close();
+        }
+    }
+
+    private static void runOnMainThread(Runnable task) {
+        if (!executeWhileCurrent(ServerConfigSync::serverMainThreadExecutor, task)) {
+            executeOnClient(CLIENT_RUNTIME, task);
+        }
+    }
+
+    private static void executeOnClient(ClientRuntime clientRuntime, Runnable task) {
+        if (clientRuntime == null) {
             return;
         }
 
-        Executor client = ClientConfigSync.availableMainThreadExecutor();
-        if (client != null) {
-            client.execute(() -> {
-                if (ClientConfigSync.availableMainThreadExecutor() == client) {
-                    task.run();
-                }
-            });
-        }
+        clientRuntime.executor().execute(() -> {
+            if (CLIENT_RUNTIME == clientRuntime) {
+                task.run();
+            }
+        });
     }
+
+    private static boolean executeWhileCurrent(Supplier<Executor> current, Runnable task) {
+        Executor executor = current.get();
+        if (executor == null) {
+            return false;
+        }
+
+        executor.execute(() -> {
+            if (current.get() == executor) {
+                task.run();
+            }
+        });
+        return true;
+    }
+
+    private record ClientRuntime(Executor executor, Consumer<SyncedConfig<?>> onActivation) {}
 }

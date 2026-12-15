@@ -3,11 +3,12 @@ package com.gmalvestiti.minecraft.liteconfig.network;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,7 +17,11 @@ import static com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncProtocol.EN
 
 public final class ConfigPayloads {
 
-    private ConfigPayloads() {}
+    private static final StreamCodec<ByteBuf, String> ID_CODEC =
+        ByteBufCodecs.stringUtf8(ConfigSyncProtocol.MAX_ID_BYTES);
+
+    private ConfigPayloads() {
+    }
 
     public static List<Map<String, ConfigBytes>> batches(Map<String, ConfigBytes> source) {
         if (source.isEmpty()) {
@@ -33,7 +38,7 @@ public final class ConfigPayloads {
             int entryBytes = ConfigSyncProtocol.entryBytes(entry.getKey(), entry.getValue());
 
             if (!batch.isEmpty() && (batch.size() == ENTRIES_PER_PACKET
-                    || batchBytes + entryBytes > ConfigSyncProtocol.MAX_PACKET_BYTES)) {
+                || batchBytes + entryBytes > ConfigSyncProtocol.MAX_PACKET_BYTES)) {
 
                 batches.add(batch);
                 batch = LinkedHashMap.newLinkedHashMap(ENTRIES_PER_PACKET);
@@ -53,7 +58,7 @@ public final class ConfigPayloads {
         ByteBufCodecs.VAR_INT.encode(buffer, entries.size());
 
         for (Map.Entry<String, ConfigBytes> entry : entries.entrySet()) {
-            ByteBufCodecs.STRING_UTF8.encode(buffer, entry.getKey());
+            ID_CODEC.encode(buffer, entry.getKey());
             ByteBufCodecs.VAR_INT.encode(buffer, entry.getValue().size());
 
             buffer.writeBytes(entry.getValue().bytes());
@@ -76,6 +81,38 @@ public final class ConfigPayloads {
         return hashes;
     }
 
+    public static void encodeIds(ByteBuf buffer, Set<String> ids) {
+        ByteBufCodecs.VAR_INT.encode(buffer, ids.size());
+        ids.forEach(id -> ID_CODEC.encode(buffer, id));
+    }
+
+    public static Set<String> decodeIds(ByteBuf buffer) {
+        int count = ConfigSyncProtocol.readSize(buffer, ENTRIES_PER_PACKET, "request id count");
+        Set<String> ids = new LinkedHashSet<>(count);
+
+        for (int index = 0; index < count; index++) {
+            String id = decodeId(buffer);
+
+            if (!ids.add(id)) {
+                throw new DecoderException("Duplicate config sync id " + id);
+            }
+        }
+
+        return ids;
+    }
+
+    private static String decodeId(ByteBuf buffer) {
+        String id = ID_CODEC.decode(buffer);
+
+        try {
+            ConfigSyncProtocol.validateId(id);
+        } catch (IllegalArgumentException failure) {
+            throw new DecoderException(failure.getMessage(), failure);
+        }
+
+        return id;
+    }
+
     private static Map<String, ConfigBytes> decodeEntries(
         ByteBuf buffer,
         int maximumValueBytes,
@@ -87,13 +124,7 @@ public final class ConfigPayloads {
         Map<String, ConfigBytes> entries = LinkedHashMap.newLinkedHashMap(count);
 
         for (int index = 0; index < count; index++) {
-            String id = ByteBufCodecs.STRING_UTF8.decode(buffer);
-
-            try {
-                ConfigSyncProtocol.validateId(id);
-            } catch (IllegalArgumentException failure) {
-                throw new DecoderException(failure.getMessage(), failure);
-            }
+            String id = decodeId(buffer);
 
             int length = ConfigSyncProtocol.readSize(buffer, maximumValueBytes, valueLabel);
             ConfigSyncProtocol.requireReadable(buffer, length, valueLabel);
@@ -152,9 +183,7 @@ public final class ConfigPayloads {
                 throw new IllegalArgumentException("Config sync packet exceeds " + ConfigSyncProtocol.MAX_PACKET_BYTES + " bytes");
             }
 
-            if (copy.put(id, value) != null) {
-                throw new IllegalArgumentException("Duplicate config sync id " + id);
-            }
+            copy.put(id, value);
         }
 
         return Collections.unmodifiableMap(copy);
@@ -165,17 +194,9 @@ public final class ConfigPayloads {
             throw new IllegalArgumentException("A config sync request may contain at most " + ENTRIES_PER_PACKET + " ids");
         }
 
-        Set<String> copy = new LinkedHashSet<>(ids.size());
+        ids.forEach(ConfigSyncProtocol::validateId);
 
-        ids.forEach(id -> {
-            ConfigSyncProtocol.validateId(id);
-
-            if (!copy.add(id)) {
-                throw new IllegalArgumentException("Duplicate config sync id " + id);
-            }
-        });
-
-        return Collections.unmodifiableSet(copy);
+        return Collections.unmodifiableSet(new LinkedHashSet<>(ids));
     }
 
     private static void validateEntry(

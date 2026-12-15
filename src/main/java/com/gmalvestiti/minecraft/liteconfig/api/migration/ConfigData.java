@@ -1,6 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.api.migration;
 
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 
 import java.util.Optional;
 
@@ -20,7 +20,7 @@ import java.util.Optional;
  *
  * <p>Paths address nested objects with dots, so {@code "hud.scale"} is the {@code scale} key of
  * the {@code hud} object. Keys are the ones in the file, which are the Java field names unless
- * {@link Entry#name()} renamed them.
+ * {@link Property#name()} renamed them.
  *
  * <p>Reads come in two shapes. The {@code Optional} ones tell you whether the file had a value
  * at all; the ones taking a fallback answer with a plain value, which is what a migration

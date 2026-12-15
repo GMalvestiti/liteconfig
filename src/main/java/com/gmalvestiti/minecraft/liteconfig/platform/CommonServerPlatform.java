@@ -3,8 +3,9 @@ package com.gmalvestiti.minecraft.liteconfig.platform;
 import com.gmalvestiti.minecraft.liteconfig.network.ServerConfigSync;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncRegistry;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncHandshakeS2CPacket;
+import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
-import com.gmalvestiti.minecraft.liteconfig.storage.ServerIdStore;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ServerIdStore;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigRegistry;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
@@ -71,6 +72,25 @@ public abstract class CommonServerPlatform implements Executor {
         return platform != null && platform.ready ? platform : null;
     }
 
+    public static void playerJoined(MinecraftServer server, ServerPlayer player) {
+        CommonServerPlatform platform = currentPlatform(server);
+        if (platform != null && platform.canSend(player, ConfigSyncHandshakeS2CPacket.TYPE)) {
+            platform.sendAll(player, ServerConfigSync.beginHandshake(true));
+        }
+    }
+
+    public static void syncRequested(MinecraftServer server, ServerPlayer player, ConfigSyncRequestC2SPacket request) {
+        CommonServerPlatform platform = currentPlatform(server);
+        if (platform != null && platform.canSend(player, ConfigSyncS2CPacket.TYPE)) {
+            platform.sendAll(player, ServerConfigSync.requestedPayloads(request));
+        }
+    }
+
+    private static CommonServerPlatform currentPlatform(MinecraftServer server) {
+        CommonServerPlatform platform = current();
+        return platform != null && platform.identity() == server ? platform : null;
+    }
+
     public Object identity() {
         return server;
     }
@@ -92,10 +112,6 @@ public abstract class CommonServerPlatform implements Executor {
 
     public void announce(Supplier<List<ConfigSyncHandshakeS2CPacket>> packets) {
         sendToRecipients(ConfigSyncHandshakeS2CPacket.TYPE, packets);
-    }
-
-    public void refreshManifest() {
-        announce(() -> ServerConfigSync.beginHandshake(false));
     }
 
     public UUID serverId() {
@@ -125,8 +141,12 @@ public abstract class CommonServerPlatform implements Executor {
             }
 
             List<? extends CustomPacketPayload> payloads = packets.get();
-            players.forEach(player -> payloads.forEach(packet -> send(player, packet)));
+            players.forEach(player -> sendAll(player, payloads));
         });
+    }
+
+    private void sendAll(ServerPlayer player, List<? extends CustomPacketPayload> payloads) {
+        payloads.forEach(packet -> send(player, packet));
     }
 
     protected abstract boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type);

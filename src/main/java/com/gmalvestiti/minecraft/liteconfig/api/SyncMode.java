@@ -1,13 +1,13 @@
 package com.gmalvestiti.minecraft.liteconfig.api;
 
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 
 /**
  * Chooses whether a config or field participates in server-to-client synchronization.
  *
- * <p>{@link Entry#sync()} defaults to {@link #INHERIT}, so adding a comment, listener, or other
- * entry option does not change synchronization. Enable individual fields in a local-by-default
+ * <p>{@link Property#sync()} defaults to {@link #INHERIT}, so adding a comment, listener, or other
+ * property option does not change synchronization. Enable individual fields in a local-by-default
  * config, or disable local exceptions in a synced config:
  *
  * <pre>{@code
@@ -15,7 +15,7 @@ import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
  * public final class Rules {
  *     public int maxTeamSize = 4; // inherits config-wide sync
  *
- *     @Entry(sync = SyncMode.DISABLED)
+ *     @Property(sync = SyncMode.DISABLED)
  *     public String auditLogPath = "logs/audit";
  * }
  * }</pre>

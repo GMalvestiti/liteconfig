@@ -1,6 +1,8 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
 import com.gmalvestiti.minecraft.liteconfig.LiteConfigCommon;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.ClientSyncSession;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncHandshakeS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
@@ -9,137 +11,136 @@ import com.gmalvestiti.minecraft.liteconfig.platform.ConnectionType;
 import com.gmalvestiti.minecraft.liteconfig.shared.TranslationKey;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.Executor;
 
 import static com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncProtocol.ENTRIES_PER_PACKET;
 
 public final class ClientConfigSync {
 
-    private static final Map<String, ManifestEntry> SERVER_CONFIG_HASHES = new HashMap<>();
-    private static final ConfigSyncTransactions TRANSACTIONS =
-        new ConfigSyncTransactions(ConfigSyncRegistry::get);
-
     private static volatile CommonClientPlatform PLATFORM;
-    private static volatile UUID SERVER_ID;
+    private static volatile ClientSyncSession SESSION;
 
     private ClientConfigSync() {}
 
     public static void bind(CommonClientPlatform platform) {
         PLATFORM = Objects.requireNonNull(platform, "platform");
-        ConfigSyncRegistry.activate();
-    }
-
-    static Executor availableMainThreadExecutor() {
-        return PLATFORM;
+        ConfigSyncRegistry.bindClientRuntime(platform, ClientConfigSync::requestIfAdvertised);
     }
 
     public static boolean hasRemoteConnection() {
-        CommonClientPlatform platform = PLATFORM;
-        return platform != null && platform.connectionType() == ConnectionType.REMOTE;
+        return isRemote(PLATFORM);
     }
 
     public static boolean isCurrentConnection(Object connection) {
         CommonClientPlatform platform = PLATFORM;
-        return connection != null && platform != null
-            && platform.connectionToken() == connection && platform.connectionType() == ConnectionType.REMOTE;
+        return connection != null && isRemote(platform) && platform.connectionToken() == connection;
     }
 
-    static String connectionIdentity() {
-        UUID serverId = SERVER_ID;
-        if (serverId != null) {
-            return serverId.toString();
-        }
-
+    public static String connectionIdentity() {
         CommonClientPlatform platform = Objects.requireNonNull(PLATFORM, "client platform");
-        return Objects.requireNonNull(platform.connectionIdentity(), "connection identity");
+        String identity = Objects.requireNonNull(platform.connectionIdentity(), "connection identity");
+        ClientSyncSession session = activeSession(platform);
+        return session == null ? identity : session.connectionIdentity(identity);
     }
 
     public static void receiveHandshake(ConfigSyncHandshakeS2CPacket handshake) {
+        ClientSyncSession session = ensureSession(handshake.serverId());
         try {
-            SERVER_ID = handshake.serverId();
-            for (Map.Entry<String, ConfigBytes> entry : handshake.hashes().entrySet()) {
-                if (!SERVER_CONFIG_HASHES.containsKey(entry.getKey())
-                    && SERVER_CONFIG_HASHES.size() == ConfigSyncProtocol.MAX_MANIFEST_ENTRIES) {
-                    throw new IllegalArgumentException("Config sync manifest exceeds connection entry limit");
-                }
-
-                SERVER_CONFIG_HASHES.put(entry.getKey(), new ManifestEntry(entry.getValue(), handshake.joining()));
-            }
-
-            synchronize(handshake.hashes(), handshake.joining());
+            session.acceptHandshake(handshake);
+            synchronize(session, handshake.hashes(), handshake.joining());
         } catch (RuntimeException failure) {
-            rejectHandshake(failure);
+            rejectHandshake(session, failure);
         }
     }
 
     public static ClientSyncResult receivePayload(ConfigSyncS2CPacket payload) {
-        ClientSyncResult result = TRANSACTIONS.receive(payload);
-
-        if (result.disconnectReason() != null) {
-            disconnect(result.disconnectReason());
-        }
-
+        ClientSyncResult result = ensureSession(null).receive(payload);
+        disconnect(result.disconnectReason());
         return result;
     }
 
     public static void resetClientConnection() {
-        SERVER_ID = null;
-        SERVER_CONFIG_HASHES.clear();
-        TRANSACTIONS.clear();
+        ClientSyncSession session = SESSION;
+        if (session != null) {
+            session.reset();
+            SESSION = null;
+        }
         ConfigSyncRegistry.values().forEach(SyncedConfig::clearRemote);
     }
 
     static void requestIfAdvertised(SyncedConfig<?> synced) {
-        ManifestEntry manifest = SERVER_CONFIG_HASHES.get(synced.id());
+        ClientSyncSession session = activeSession(PLATFORM);
+        ClientSyncSession.ManifestEntry manifest = session == null ? null : session.advertised(synced.id());
+        if (manifest == null) {
+            return;
+        }
 
-        if (manifest != null) {
-            try {
-                synchronize(Map.of(synced.id(), manifest.hash()), manifest.joining());
-            } catch (RuntimeException failure) {
-                rejectHandshake(failure);
-            }
+        try {
+            synchronize(session, Map.of(synced.id(), manifest.hash()), manifest.joining());
+        } catch (RuntimeException failure) {
+            rejectHandshake(session, failure);
         }
     }
 
-    private static void synchronize(Map<String, ConfigBytes> hashes, boolean joining) {
+    private static boolean isRemote(CommonClientPlatform platform) {
+        return platform != null && platform.connectionType() == ConnectionType.REMOTE;
+    }
+
+    private static ClientSyncSession ensureSession(UUID serverId) {
+        CommonClientPlatform platform = PLATFORM;
+        Object connectionToken = platform == null ? null : platform.connectionToken();
+        ClientSyncSession current = SESSION;
+        if (current == null || !current.belongsTo(serverId, connectionToken)) {
+            current = new ClientSyncSession(serverId, connectionToken, ConfigSyncRegistry::get);
+            SESSION = current;
+        }
+        return current;
+    }
+
+    private static ClientSyncSession activeSession(CommonClientPlatform platform) {
+        ClientSyncSession session = SESSION;
+        return platform != null && session != null && session.belongsTo(null, platform.connectionToken())
+            ? session
+            : null;
+    }
+
+    private static void synchronize(
+        ClientSyncSession session,
+        Map<String, ConfigBytes> hashes,
+        boolean joining
+    ) {
         Map<String, ConfigBytes> matching = new LinkedHashMap<>();
         List<String> requested = new ArrayList<>();
-
         int matchingBytes = 0;
-        for (Map.Entry<String, ConfigBytes> entry : hashes.entrySet()) {
 
+        for (Map.Entry<String, ConfigBytes> entry : hashes.entrySet()) {
             SyncedConfig<?> synced = ConfigSyncRegistry.get(entry.getKey());
             if (synced == null) {
                 continue;
             }
 
             ConfigBytes payload = synced.payloadMatching(entry.getValue());
-
             if (payload == null) {
                 requested.add(entry.getKey());
-            } else {
-                matchingBytes += payload.size();
-
-                if (matchingBytes > ConfigSyncProtocol.MAX_TRANSACTION_BYTES) {
-                    throw new IllegalArgumentException("Cached config sync exceeds transaction byte limit");
-                }
-
-                matching.put(entry.getKey(), payload);
+                continue;
             }
+
+            matchingBytes += payload.size();
+            if (matchingBytes > ConfigSyncProtocol.MAX_TRANSACTION_BYTES) {
+                throw new IllegalArgumentException("Cached config sync exceeds transaction byte limit");
+            }
+            matching.put(entry.getKey(), payload);
         }
 
         if (!matching.isEmpty()) {
-            ClientSyncResult result = TRANSACTIONS.receiveCached(matching, joining);
-
-            if (result.disconnectReason() != null) {
-                disconnect(result.disconnectReason());
+            TranslationKey reason = session.applyCached(matching, joining).disconnectReason();
+            if (reason != null) {
+                disconnect(reason);
                 return;
             }
         }
@@ -147,32 +148,31 @@ public final class ClientConfigSync {
         request(requested, joining);
     }
 
-    private static void rejectHandshake(RuntimeException failure) {
-        SERVER_CONFIG_HASHES.clear();
-        TRANSACTIONS.clear();
+    private static void request(List<String> configIds, boolean joining) {
+        CommonClientPlatform platform = PLATFORM;
+        if (platform == null) {
+            return;
+        }
+
+        for (int start = 0; start < configIds.size(); start += ENTRIES_PER_PACKET) {
+            int end = Math.min(configIds.size(), start + ENTRIES_PER_PACKET);
+            platform.request(new ConfigSyncRequestC2SPacket(
+                joining,
+                new LinkedHashSet<>(configIds.subList(start, end))
+            ));
+        }
+    }
+
+    private static void rejectHandshake(ClientSyncSession session, RuntimeException failure) {
+        session.clearPending();
         LiteConfigCommon.error("Failed to process config sync manifest", failure);
         disconnect(TranslationKey.SYNC_FAILED);
     }
 
-    private static void request(List<String> configIds, boolean joining) {
-        for (int start = 0; start < configIds.size(); start += ENTRIES_PER_PACKET) {
-            int end = Math.min(configIds.size(), start + ENTRIES_PER_PACKET);
-
-            CommonClientPlatform platform = PLATFORM;
-            if (platform != null) {
-                platform.request(new ConfigSyncRequestC2SPacket(
-                    joining,
-                    new LinkedHashSet<>(configIds.subList(start, end))));
-            }
-        }
-    }
-
     private static void disconnect(TranslationKey reason) {
         CommonClientPlatform platform = PLATFORM;
-        if (platform != null) {
+        if (reason != null && platform != null) {
             platform.disconnect(reason);
         }
     }
-
-    private record ManifestEntry(ConfigBytes hash, boolean joining) {}
 }

@@ -1,6 +1,7 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
 import com.gmalvestiti.minecraft.liteconfig.LiteConfigCommon;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncHandshakeS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncRequestC2SPacket;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
@@ -19,8 +20,7 @@ public final class ServerConfigSync {
 
     private static final AtomicLong NEXT_TRANSACTION_ID = new AtomicLong();
 
-    private ServerConfigSync() {
-    }
+    private ServerConfigSync() {}
 
     public static boolean isCurrent(CommonServerPlatform platform) {
         return CommonServerPlatform.current() == platform;
@@ -38,7 +38,7 @@ public final class ServerConfigSync {
     public static void refreshManifest() {
         CommonServerPlatform platform = CommonServerPlatform.current();
         if (platform != null) {
-            platform.refreshManifest();
+            platform.announce(() -> handshake(platform, ConfigSyncRegistry.localValues(), false));
         }
     }
 
@@ -51,50 +51,15 @@ public final class ServerConfigSync {
 
     public static List<ConfigSyncHandshakeS2CPacket> beginHandshake(boolean joining) {
         CommonServerPlatform platform = CommonServerPlatform.current();
-        return platform == null ? List.of() : handshake(platform, ConfigSyncRegistry.localValues(), joining);
+        return platform == null
+            ? List.of()
+            : handshake(platform, ConfigSyncRegistry.localValues(), joining);
     }
 
-    private static List<ConfigSyncHandshakeS2CPacket> handshake(
-        CommonServerPlatform platform, List<SyncedConfig<?>> local, boolean joining) {
-        Map<String, ConfigBytes> hashes = new TreeMap<>();
-        for (SyncedConfig<?> synced : local) {
-            if (synced.ready() && synced.locallyActive()) {
-                hashes.put(synced.id(), synced.cachedSnapshot().hash());
-            }
-        }
-
-        if (hashes.isEmpty()) {
-            return List.of();
-        }
-
-        if (hashes.size() > ConfigSyncProtocol.MAX_MANIFEST_ENTRIES) {
-            IllegalStateException failure = new IllegalStateException(
-                "Config sync manifest exceeds " + ConfigSyncProtocol.MAX_MANIFEST_ENTRIES + " entries");
-            LiteConfigCommon.error("Failed to build config sync manifest", failure);
-            throw failure;
-        }
-
-        UUID serverId = platform.serverId();
-        List<Map<String, ConfigBytes>> batches = ConfigPayloads.batches(hashes);
-        List<ConfigSyncHandshakeS2CPacket> packets = new ArrayList<>(batches.size());
-
-        for (Map<String, ConfigBytes> batch : batches) {
-            packets.add(new ConfigSyncHandshakeS2CPacket(joining, serverId, batch));
-        }
-
-        return packets;
-    }
-
-    public static List<ConfigSyncS2CPacket> payloadsFor(ConfigSyncRequestC2SPacket request) {
-        if (request.configIds().isEmpty() || ConfigSyncRegistry.values().isEmpty()) {
-            return List.of();
-        }
-
+    public static List<ConfigSyncS2CPacket> requestedPayloads(ConfigSyncRequestC2SPacket request) {
         Map<String, ConfigBytes> configs = new TreeMap<>();
         for (String id : request.configIds()) {
-
             SyncedConfig<?> synced = ConfigSyncRegistry.get(id);
-
             if (synced != null && synced.ready() && synced.locallyActive()) {
                 configs.put(id, synced.cachedSnapshot().data());
             }
@@ -105,29 +70,54 @@ public final class ServerConfigSync {
 
     static void scheduleBroadcast(SyncedConfig<?> synced) {
         CommonServerPlatform platform = CommonServerPlatform.current();
-
         if (platform == null || !synced.locallyActive()) {
             return;
         }
 
         String syncId = synced.id();
         WeakReference<SyncedConfig<?>> reference = new WeakReference<>(synced);
-
         platform.broadcast(() -> {
             SyncedConfig<?> current = reference.get();
-
             if (current == null || ConfigSyncRegistry.get(syncId) != current || !current.locallyActive()) {
                 return List.of();
             }
 
             try {
-                SyncedConfig.Snapshot snapshot = current.changedSnapshot();
-                return snapshot == null ? List.of() : packets(Map.of(syncId, snapshot.data()), false);
+                return changedSnapshotPackets(current);
             } catch (RuntimeException failure) {
                 LiteConfigCommon.error("Failed to build config sync update for " + syncId, failure);
                 return List.of();
             }
         });
+    }
+
+    private static List<ConfigSyncHandshakeS2CPacket> handshake(
+        CommonServerPlatform platform,
+        List<SyncedConfig<?>> roots,
+        boolean joining
+    ) {
+        Map<String, ConfigBytes> hashes = new TreeMap<>();
+        for (SyncedConfig<?> synced : roots) {
+            if (synced.ready() && synced.locallyActive()) {
+                hashes.put(synced.id(), synced.cachedSnapshot().hash());
+            }
+        }
+
+        if (hashes.isEmpty()) {
+            return List.of();
+        }
+
+        UUID serverId = platform.serverId();
+        List<ConfigSyncHandshakeS2CPacket> packets = new ArrayList<>();
+        for (Map<String, ConfigBytes> batch : ConfigPayloads.batches(hashes)) {
+            packets.add(new ConfigSyncHandshakeS2CPacket(joining, serverId, batch));
+        }
+        return packets;
+    }
+
+    private static List<ConfigSyncS2CPacket> changedSnapshotPackets(SyncedConfig<?> synced) {
+        SyncedConfig.Snapshot snapshot = synced.changedSnapshot();
+        return snapshot == null ? List.of() : packets(Map.of(synced.id(), snapshot.data()), false);
     }
 
     private static List<ConfigSyncS2CPacket> packets(Map<String, ConfigBytes> configs, boolean joining) {
@@ -136,7 +126,6 @@ public final class ServerConfigSync {
         }
 
         List<Map<String, ConfigBytes>> batches = ConfigPayloads.batches(configs);
-
         if (batches.size() > ConfigSyncProtocol.MAX_TRANSACTION_PACKETS) {
             IllegalArgumentException failure = new IllegalArgumentException(
                 "Config sync transaction exceeds " + ConfigSyncProtocol.MAX_TRANSACTION_PACKETS + " packets");
@@ -144,14 +133,12 @@ public final class ServerConfigSync {
             throw failure;
         }
 
-        List<ConfigSyncS2CPacket> packets = new ArrayList<>(batches.size());
         long transactionId = NEXT_TRANSACTION_ID.getAndIncrement();
-
+        List<ConfigSyncS2CPacket> packets = new ArrayList<>(batches.size());
         for (int index = 0; index < batches.size(); index++) {
             packets.add(new ConfigSyncS2CPacket(
                 transactionId, index == batches.size() - 1, joining, batches.get(index)));
         }
-
         return packets;
     }
 }

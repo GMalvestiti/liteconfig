@@ -12,8 +12,8 @@ import java.util.function.Consumer;
  * The entry point to LiteConfig.
  *
  * <p>This class holds the process-wide codec registry, but no live config state. Call
- * {@link #holder(Class)}, set the diagnostic label, and keep the returned {@link ConfigHolder} for the
- * lifetime of your mod. File access begins only when the builder creates a holder.
+ * {@link #handle(Class)}, set the diagnostic label, and keep the returned {@link ConfigHandle} for the
+ * lifetime of your mod. File access begins only when the builder creates a handle.
  *
  * <pre>{@code
  * @Config(name = "mymod")                      // -> config/mymod.json5
@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  *     public boolean showHints = true;
  * }
  *
- * ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class)
+ * ConfigHandle<MyModConfig> config = LiteConfig.handle(MyModConfig.class)
  *     .label("mymod")
  *     .create();                               // creates the file and loads it
  *
@@ -30,15 +30,15 @@ import java.util.function.Consumer;
  *
  * <p>{@link ConfigBuilder#label(String)} is optional and only labels messages. Mutable access
  * is a builder default; file format, failure policies, and state cloning are
- * declared by {@link Config}. See {@link ConfigBuilder} for holder options and {@link Config}
+ * declared by {@link Config}. See {@link ConfigBuilder} for handle options and {@link Config}
  * for how the file path is resolved.
  *
  * <p>{@code create()} loads configs immediately. World configs start with declared
- * defaults and load when a world becomes active. {@link ConfigHolder#load()} re-reads an active
+ * defaults and load when a world becomes active. {@link ConfigHandle#load()} re-reads an active
  * local file that changed after startup.
  *
  * @see ConfigBuilder
- * @see ConfigHolder
+ * @see ConfigHandle
  */
 public final class LiteConfig {
 
@@ -47,11 +47,11 @@ public final class LiteConfig {
     private LiteConfig() {}
 
     /**
-     * Begins a holder build for one annotated root type.
+     * Begins a handle build for one annotated root type.
      *
      *
      * <pre>{@code
-     * ConfigHolder<ModConfigs> configs = LiteConfig.holder(ModConfigs.class)
+     * ConfigHandle<ModConfigs> configs = LiteConfig.handle(ModConfigs.class)
      *     .label("mymod")
      *     .create();
      * }</pre>
@@ -61,22 +61,22 @@ public final class LiteConfig {
      * @return a builder with defaults still unresolved; never {@code null}
      * @throws LiteConfigException with {@link ConfigError#BUILD_REQUIRED_ARGUMENT} if {@code type} is {@code null}
      */
-    public static <T> ConfigBuilder<T> holder(Class<T> type) {
+    public static <T> ConfigBuilder<T> handle(Class<T> type) {
         return new ConfigBuilder<>(type);
     }
 
     /**
-     * Registers codecs on the shared registry, then begins a holder build.
+     * Registers codecs on the shared registry, then begins a handle build.
      *
      * <pre>{@code
-     * ConfigHolder<ModConfigs> configs = LiteConfig.holder(ModConfigs.class, codecs -> codecs
+     * ConfigHandle<ModConfigs> configs = LiteConfig.handle(ModConfigs.class, codecs -> codecs
      *     .registerCodec(IntRange.class, IntRange.CODEC)
      *     .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
      *     .label("mymod")
      *     .create();
      * }</pre>
      *
-     * <p>The codecs are not owned by or scoped to the returned builder or holder. When a custom
+     * <p>The codecs are not owned by or scoped to the returned builder or handle. When a custom
      * file codec rejects a value, LiteConfig falls back to reflective serialization for that use.
      *
      * @param type the root class annotated with {@link Config}; must not be {@code null}
@@ -85,12 +85,12 @@ public final class LiteConfig {
      * @param <T> the root config type
      * @return a builder with defaults still unresolved; never {@code null}
      */
-    public static <T> ConfigBuilder<T> holder(
+    public static <T> ConfigBuilder<T> handle(
         Class<T> type,
         Consumer<ConfigCodecRegistry> codecRegistrations
     ) {
         Objects.requireNonNull(codecRegistrations, "codecRegistrations");
-        ConfigBuilder<T> builder = holder(type);
+        ConfigBuilder<T> builder = handle(type);
         codecRegistrations.accept(CODEC_REGISTRY);
         return builder;
     }
@@ -98,7 +98,7 @@ public final class LiteConfig {
     /**
      * Returns the process-wide registry for custom file and sync value codecs.
      *
-     * <p>Register codecs during common initialization, before creating holders that contain their
+     * <p>Register codecs during common initialization, before creating handles that contain their
      * types. A codec applies to JSON5, TOML, default state cloning, and synced fields through the
      * same exact type key.
      *

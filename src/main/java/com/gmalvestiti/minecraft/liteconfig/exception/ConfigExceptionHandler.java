@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Applies failure policies at the holder boundary.
+ * Applies failure policies at the handle boundary.
  *
  * <p>Every lower-level collaborator throws {@link LiteConfigException} and stops, never catching
  * or deciding whether to continue. This layer catches anticipated failures, applies the configured
@@ -28,9 +28,9 @@ import java.util.function.Supplier;
  * {@link ConfigOutcome#degraded(LiteConfigException) degraded} carrying the swallowed reason.
  * Callers that only need the happy path can ignore the outcome.
  *
- * <p>The policy is applied once, here at the holder boundary. Collaborators below — engine,
+ * <p>The policy is applied once, here at the handle boundary. Collaborators below — engine,
  * layouts, storage — throw and stop; the single exception is the group layout, which guards each
- * config file at the holder boundary.
+ * config file at the handle boundary.
  *
  * <p>Diagnostics route through {@link ConfigScope}, which carries both identity and the log sink.
  * Instances are immutable and thread-safe after construction.
@@ -176,10 +176,35 @@ public final class ConfigExceptionHandler {
     }
 
     /**
+     * Runs validation without applying the configured update fallback policy.
+     *
+     * <p>Expected validation failures are returned in a degraded outcome so callers can display
+     * them without publishing a candidate. Defects and non-validation failures still propagate.
+     *
+     * @param validation candidate preparation and validation; must not be {@code null}
+     * @param <V> prepared candidate type
+     * @return completed when validation succeeds, degraded with its violations when it fails
+     * @throws LiteConfigException when validation encounters a defect or another non-validation failure
+     */
+    public <V> ConfigOutcome<V> onValidate(Supplier<V> validation) {
+        Objects.requireNonNull(validation, "validation");
+
+        try {
+            return ConfigOutcome.completed(validation.get());
+        } catch (RuntimeException ex) {
+            LiteConfigException failure = expected(ConfigOperation.UPDATE, ex);
+            if (failure.error() != ConfigError.VALIDATION_FAILED) {
+                throw failure;
+            }
+            return ConfigOutcome.degraded(failure);
+        }
+    }
+
+    /**
      * Applies the governing policy to an operation that cannot be performed.
      *
-     * <p>Use for holder variants that refuse part of the lifecycle, such as a read-only holder
-     * rejecting update or load. Nothing is attempted first; {@code failure} is already the
+     * <p>Use when part of the lifecycle is refused, such as an update on a remotely controlled
+     * config. Nothing is attempted first; {@code failure} is already the
      * attributed reason. {@code STRICT} propagates it. {@code FALLBACK} logs and skips.
      *
      * @param operation selects the policy: {@code LOAD}/{@code READ} use read,

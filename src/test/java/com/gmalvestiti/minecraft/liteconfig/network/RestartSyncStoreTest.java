@@ -1,38 +1,48 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
-import com.google.common.hash.Hashing;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.AllowedValues;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.StateCloner;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal.FileTransaction;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal.JournalFile;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.ConfigSyncTransactions;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.RestartSyncStore;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
-import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigRegistry;
+import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
+import com.gmalvestiti.minecraft.liteconfig.shared.LiteConfigPaths;
 import com.gmalvestiti.minecraft.liteconfig.shared.TranslationKey;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
+import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.TestSyncPlatform;
+import com.google.common.hash.Hashing;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileTime;
 import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.stream.Stream;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,7 +57,7 @@ class RestartSyncStoreTest {
     @Test
     void cacheUsesConfigAndServerIdentityUnderConfiguredServersDirectory(@TempDir Path directory)
         throws Exception {
-        ConfigBytes bytes = ConfigBytes.of(new byte[] {1, 2, 3});
+        ConfigBytes bytes = ConfigBytes.of(new byte[]{1, 2, 3});
         store(directory, "server-a").write(bytes);
         assertEquals(bytes, ConfigBytes.of(Files.readAllBytes(cachePath(directory, "mod:Config", "server-a"))));
         assertEquals(bytes, store(directory, "server-a").read());
@@ -58,8 +68,8 @@ class RestartSyncStoreTest {
 
     @Test
     void cachedPayloadHasNoProcessAgeOrRestartEligibility(@TempDir Path directory) {
-        ConfigBytes first = ConfigBytes.of(new byte[] {1});
-        ConfigBytes second = ConfigBytes.of(new byte[] {2});
+        ConfigBytes first = ConfigBytes.of(new byte[]{1});
+        ConfigBytes second = ConfigBytes.of(new byte[]{2});
         RestartSyncStore cache = store(directory, "server-a");
         cache.write(first);
         assertEquals(first, store(directory, "server-a").read());
@@ -70,7 +80,7 @@ class RestartSyncStoreTest {
     @Test
     void oversizedCacheAndWritesAreRejected(@TempDir Path directory) throws Exception {
         RestartSyncStore cache = store(directory, "server-a");
-        ConfigBytes previous = ConfigBytes.of(new byte[] {1});
+        ConfigBytes previous = ConfigBytes.of(new byte[]{1});
         cache.write(previous);
         ConfigBytes oversized = ConfigBytes.of(new byte[ConfigSyncProtocol.MAX_CONFIG_BYTES + 1]);
         assertThrows(LiteConfigException.class, () -> cache.write(oversized));
@@ -80,15 +90,27 @@ class RestartSyncStoreTest {
     }
 
     @Test
+    void oversizedNormalFilesAreRejectedBeforeReading(@TempDir Path directory) throws Exception {
+        Path normal = directory.resolve("config.json5");
+        try (var channel = FileChannel.open(normal, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            channel.position(JournalFile.MAX_FILE_BYTES);
+            channel.write(ByteBuffer.wrap(new byte[]{1}));
+        }
+
+        JournalFile file = JournalFile.forConfigFile(directory, normal, new ConfigScope("mod"));
+        assertThrows(LiteConfigException.class, file::read);
+    }
+
+    @Test
     void sharedCommitMarkerSelectsAllParticipants(@TempDir Path directory) {
         RestartSyncStore first = store(directory, "server-a");
         RestartSyncStore second = store(directory, "server-b");
-        ConfigBytes old = ConfigBytes.of(new byte[] {1});
-        ConfigBytes next = ConfigBytes.of(new byte[] {2});
+        ConfigBytes old = ConfigBytes.of(new byte[]{1});
+        ConfigBytes next = ConfigBytes.of(new byte[]{2});
         first.write(old);
-        RestartSyncStore.Transaction transaction = new RestartSyncStore.Transaction();
-        transaction.stage(first, next);
-        transaction.stage(second, next);
+        FileTransaction transaction = new FileTransaction();
+        first.stage(transaction, next);
+        second.stage(transaction, next);
         assertEquals(old, store(directory, "server-a").read());
         assertNull(store(directory, "server-b").read());
         transaction.commit();
@@ -99,18 +121,22 @@ class RestartSyncStoreTest {
     @Test
     void failedCommitMarkerLeavesNormalFileAndCachesUnchanged(@TempDir Path directory) throws Exception {
         RestartSyncStore first = store(directory, "server-a");
-        ConfigBytes old = ConfigBytes.of(new byte[] {1});
+        ConfigBytes old = ConfigBytes.of(new byte[]{1});
         first.write(old);
         Path normal = directory.resolve("config.json5");
         Files.writeString(normal, "old");
-        RestartSyncStore file = RestartSyncStore.forFile(directory, normal, new ConfigScope("mod"));
-        RestartSyncStore.Transaction transaction = new RestartSyncStore.Transaction();
-        transaction.stage(first, ConfigBytes.of(new byte[] {2}));
-        transaction.stageFile(file, "new".getBytes(StandardCharsets.UTF_8));
-        Files.writeString(servers(directory).resolve(".transactions"), "obstruct marker");
+        JournalFile file = JournalFile.forConfigFile(directory, normal, new ConfigScope("mod"));
+        FileTransaction transaction = new FileTransaction();
+        first.stage(transaction, ConfigBytes.of(new byte[]{2}));
+        transaction.stage(file, "new".getBytes(StandardCharsets.UTF_8));
+        Path moved = directory.resolve("transactions-moved");
+        Files.move(transactions(directory), moved);
+        Files.writeString(transactions(directory), "obstruct marker");
         assertThrows(LiteConfigException.class, transaction::commit);
+        Files.delete(transactions(directory));
+        Files.move(moved, transactions(directory));
         assertEquals(old, store(directory, "server-a").read());
-        assertEquals("old", new String(file.readFile(), StandardCharsets.UTF_8));
+        assertEquals("old", new String(file.read(), StandardCharsets.UTF_8));
         assertEquals("old", Files.readString(normal));
     }
 
@@ -119,25 +145,25 @@ class RestartSyncStoreTest {
         throws Exception {
         Path normal = directory.resolve("config.json5");
         Files.writeString(normal, "old");
-        RestartSyncStore file = RestartSyncStore.forFile(directory, normal, new ConfigScope("mod"));
-        RestartSyncStore.Transaction transaction = new RestartSyncStore.Transaction();
-        transaction.stage(store(directory, "server-a"), ConfigBytes.of(new byte[] {2}));
-        transaction.stageFile(file, "new".getBytes(StandardCharsets.UTF_8));
+        JournalFile file = JournalFile.forConfigFile(directory, normal, new ConfigScope("mod"));
+        FileTransaction transaction = new FileTransaction();
+        store(directory, "server-a").stage(transaction, ConfigBytes.of(new byte[]{2}));
+        transaction.stage(file, "new".getBytes(StandardCharsets.UTF_8));
         Files.delete(normal);
         Files.createDirectory(normal);
         Files.writeString(normal.resolve("obstruction"), "blocks replacement");
-        transaction.commit();
+        assertThrows(LiteConfigException.class, transaction::commit);
         Files.delete(normal.resolve("obstruction"));
         Files.delete(normal);
-        RestartSyncStore recovered = RestartSyncStore.forFile(directory, normal, new ConfigScope("mod"));
-        assertEquals("new", new String(recovered.readFile(), StandardCharsets.UTF_8));
+        JournalFile recovered = JournalFile.forConfigFile(directory, normal, new ConfigScope("mod"));
+        assertEquals("new", new String(recovered.read(), StandardCharsets.UTF_8));
         assertEquals("new", Files.readString(normal));
         Files.writeString(normal, "manually edited");
-        assertEquals("manually edited", new String(recovered.readFile(), StandardCharsets.UTF_8));
+        assertEquals("manually edited", new String(recovered.read(), StandardCharsets.UTF_8));
     }
 
     @Test
-    void serverHolderStartupLoadsCommittedRestartJournalBeforeAnyConnection(@TempDir Path directory)
+    void serverHandleStartupLoadsCommittedRestartJournalBeforeAnyConnection(@TempDir Path directory)
         throws Exception {
         RegisteredConfig<StrictConfig> original = create(StrictConfig.class, directory);
         Path normal = original.pathResolver().activePath().orElseThrow();
@@ -145,7 +171,7 @@ class RestartSyncStoreTest {
             "{ restart: 8, immediate: 'local', local: 'preference' }");
         assertTrue(Files.readString(normal).contains("\"restart\": 5"));
         ConfigRegistryIsolation.beforeGameStartup();
-        try (ConfigHolder<StrictConfig> started = TestFixtures.holder(StrictConfig.class, directory)
+        try (ConfigHandle<StrictConfig> started = TestFixtures.handle(StrictConfig.class, directory)
             .label("mod").create()) {
             assertEquals(8, started.data().restart);
             assertEquals("local", started.data().immediate);
@@ -155,7 +181,7 @@ class RestartSyncStoreTest {
     }
 
     @Test
-    void worldHolderStartupIgnoresLegacyFallbackFromAnotherWorld(@TempDir Path directory)
+    void worldHandleStartupIgnoresLegacyFallbackFromAnotherWorld(@TempDir Path directory)
         throws Exception {
         WorldConfig.afterLoads = 0;
         RegisteredConfig<WorldConfig> original = create(WorldConfig.class, directory);
@@ -165,7 +191,7 @@ class RestartSyncStoreTest {
         leaveCommittedRestartJournal(directory, fallback, "{ restart: 8, immediate: 'local' }");
         assertTrue(Files.readString(fallback).contains("restart: 5"));
         ConfigRegistryIsolation.beforeGameStartup();
-        try (ConfigHolder<WorldConfig> started = TestFixtures.holder(WorldConfig.class, directory)
+        try (ConfigHandle<WorldConfig> started = TestFixtures.handle(WorldConfig.class, directory)
             .label("mod").create()) {
             assertEquals(5, started.data().restart);
             assertEquals("local", started.data().immediate);
@@ -180,21 +206,22 @@ class RestartSyncStoreTest {
     @Test
     void malformedJournalNeverFallsBackSilently(@TempDir Path directory) throws Exception {
         RestartSyncStore cache = store(directory, "server-a");
-        cache.write(ConfigBytes.of(new byte[] {1}));
+        cache.write(ConfigBytes.of(new byte[]{1}));
         Path path = cachePath(directory, "mod:Config", "server-a");
-        Files.write(path.resolveSibling(path.getFileName() + ".txn"), new byte[] {0});
+        Files.createDirectories(transactions(directory));
+        Files.write(transactions(directory).resolve(path.getFileName() + ".pending"), new byte[]{0});
         assertThrows(LiteConfigException.class, cache::read);
     }
 
     @Test
     void replacingCommittedEnvelopesReclaimsUnusedMarkers(@TempDir Path directory) throws Exception {
         for (int value = 0; value < 8; value++) {
-            RestartSyncStore.Transaction transaction = new RestartSyncStore.Transaction();
-            transaction.stage(store(directory, "server-a"), ConfigBytes.of(new byte[] {(byte) value}));
-            transaction.stage(store(directory, "server-b"), ConfigBytes.of(new byte[] {(byte) value}));
+            FileTransaction transaction = new FileTransaction();
+            store(directory, "server-a").stage(transaction, ConfigBytes.of(new byte[]{(byte) value}));
+            store(directory, "server-b").stage(transaction, ConfigBytes.of(new byte[]{(byte) value}));
             transaction.commit();
         }
-        try (java.util.stream.Stream<Path> files = Files.list(servers(directory).resolve(".transactions"))) {
+        try (Stream<Path> files = Files.list(transactions(directory)).filter(file -> file.toString().endsWith(".commit"))) {
             assertEquals(1, files.count());
         }
     }
@@ -254,23 +281,23 @@ class RestartSyncStoreTest {
         throws Exception {
         RegisteredConfig<RestartConfig> server = create(RestartConfig.class, directory.resolve("server"));
         Path clients = directory.resolve("client");
-        try (ConfigHolder<RestartConfig> holder = TestFixtures.holder(RestartConfig.class, clients)
+        try (ConfigHandle<RestartConfig> handle = TestFixtures.handle(RestartConfig.class, clients)
             .label("mod").create()) {
             ConfigBytes bytes = payload(server, 8, "remote");
             ClientSyncResult result = ClientConfigSync.receivePayload(
                 new ConfigSyncS2CPacket(0, true, true, Map.of(server.model().syncId(), bytes)));
             assertTrue(result.restartRequired());
             ClientConfigSync.resetClientConnection();
-            assertEquals(8, holder.pending().orElseThrow().restart);
-            holder.save();
-            assertTrue(holder.update(value -> value.local = "in memory").accepted());
-            assertEquals(8, holder.pending().orElseThrow().restart);
-            assertTrue(holder.updateAndSave(value -> value.local = "saved preference").accepted());
-            holder.load();
-            assertEquals(5, holder.data().restart);
-            assertEquals("local", holder.data().immediate);
-            assertEquals("saved preference", holder.data().local);
-            assertEquals(8, holder.pending().orElseThrow().restart);
+            assertEquals(8, handle.pending().orElseThrow().restart);
+            handle.save();
+            assertTrue(handle.update(value -> value.local = "in memory").accepted());
+            assertEquals(8, handle.pending().orElseThrow().restart);
+            assertTrue(handle.updateAndSave(value -> value.local = "saved preference").accepted());
+            handle.load();
+            assertEquals(5, handle.data().restart);
+            assertEquals("local", handle.data().immediate);
+            assertEquals("saved preference", handle.data().local);
+            assertEquals(8, handle.pending().orElseThrow().restart);
             RegisteredConfig<RestartConfig> loaded = create(RestartConfig.class, clients);
             assertEquals(8, loaded.state().published().restart);
             assertEquals("local", loaded.state().published().immediate);
@@ -361,7 +388,7 @@ class RestartSyncStoreTest {
         assertTrue(receive(sync, payload).restartRequired());
         Path normal = client.pathResolver().activePath().orElseThrow();
         Path cached = cachePath(clients, sync.id(), ClientConfigSync.connectionIdentity());
-        Path journal = cached.resolveSibling(cached.getFileName() + ".txn");
+        Path journal = transactions(clients).resolve(cached.getFileName() + ".pending");
         FileTime sentinel = FileTime.fromMillis(946684800000L);
         Files.setLastModifiedTime(normal, sentinel);
         Files.setLastModifiedTime(cached, sentinel);
@@ -369,15 +396,15 @@ class RestartSyncStoreTest {
         HookConfig.beforeSaves = 0;
         HookConfig.afterLoads = 0;
         AtomicInteger updates = new AtomicInteger();
-        try (ConfigHolder<HookConfig> holder = client.access()) {
-            holder.onUpdate(ignored -> updates.incrementAndGet());
+        try (ConfigHandle<HookConfig> handle = client.access()) {
+            handle.onUpdate(ignored -> updates.incrementAndGet());
             ClientSyncResult repeated = new ConfigSyncTransactions(id -> id.equals(sync.id()) ? sync : null)
                 .receiveCached(Map.of(sync.id(), payload), true);
             assertTrue(repeated.restartRequired());
             assertNull(repeated.disconnectReason());
             assertTrue(client.state().remoteActive());
-            assertEquals(5, holder.data().restart);
-            assertEquals(8, holder.pending().orElseThrow().restart);
+            assertEquals(5, handle.data().restart);
+            assertEquals(8, handle.pending().orElseThrow().restart);
             assertEquals(0, updates.get());
         }
         assertEquals(0, HookConfig.beforeSaves);
@@ -540,8 +567,9 @@ class RestartSyncStoreTest {
         RegisteredConfig<ImmediateConfig> server = create(ImmediateConfig.class, directory.resolve("server"));
         Path clients = directory.resolve("client");
         RegisteredConfig<ImmediateConfig> client = create(ImmediateConfig.class, clients);
-        Files.createDirectories(clients.resolve("liteconfig"));
-        Files.writeString(servers(clients), "blocks cache");
+        Path liteconfig = LiteConfigPaths.root(clients);
+        Files.createDirectories(liteconfig);
+        Files.writeString(LiteConfigPaths.transactions(liteconfig), "blocks journal");
         SyncedConfig<ImmediateConfig> sync = SyncedConfig.of(client);
         assertEquals(TranslationKey.SYNC_FAILED,
             receive(sync, SyncedConfig.of(server).cachedSnapshot().data()).disconnectReason());
@@ -590,7 +618,7 @@ class RestartSyncStoreTest {
         Path authoritative = world.resolve("liteconfig").resolve("world.json5");
         Files.createDirectories(authoritative.getParent());
         Files.writeString(authoritative, "{ restart: 11, immediate: 'local world' }");
-        try (ConfigHolder<WorldConfig> holder = TestFixtures.holder(WorldConfig.class, clients)
+        try (ConfigHandle<WorldConfig> handle = TestFixtures.handle(WorldConfig.class, clients)
             .label("mod").create()) {
             ClientSyncResult result = ClientConfigSync.receivePayload(new ConfigSyncS2CPacket(
                 0, true, true, Map.of(server.model().syncId(), SyncedConfig.of(server).cachedSnapshot().data())));
@@ -600,21 +628,21 @@ class RestartSyncStoreTest {
             result = ClientConfigSync.receivePayload(new ConfigSyncS2CPacket(
                 0, true, false, Map.of(server.model().syncId(), SyncedConfig.of(server).cachedSnapshot().data())));
             assertTrue(result.restartRequired());
-            assertEquals(8, holder.data().restart);
-            assertEquals(9, holder.pending().orElseThrow().restart);
+            assertEquals(8, handle.data().restart);
+            assertEquals(9, handle.pending().orElseThrow().restart);
             ClientConfigSync.resetClientConnection();
-            assertEquals(5, holder.data().restart);
-            assertTrue(holder.pending().isEmpty());
+            assertEquals(5, handle.data().restart);
+            assertTrue(handle.pending().isEmpty());
             ConfigRegistry.activateWorld(world);
-            assertEquals(11, holder.data().restart);
-            assertEquals("local world", holder.data().immediate);
-            holder.save();
-            holder.load();
-            assertEquals(11, holder.data().restart);
-            assertTrue(holder.pending().isEmpty());
+            assertEquals(11, handle.data().restart);
+            assertEquals("local world", handle.data().immediate);
+            handle.save();
+            handle.load();
+            assertEquals(11, handle.data().restart);
+            assertTrue(handle.pending().isEmpty());
             assertTrue(Files.readString(authoritative).contains("\"restart\": 11"));
             ConfigRegistry.deactivateWorld();
-            assertEquals(5, holder.data().restart);
+            assertEquals(5, handle.data().restart);
             assertTrue(Files.readString(authoritative).contains("\"restart\": 11"));
             assertEquals(5, create(WorldConfig.class, clients).state().published().restart);
         }
@@ -627,14 +655,14 @@ class RestartSyncStoreTest {
     private static void leaveCommittedRestartJournal(Path directory, Path file, String selected)
         throws Exception {
         byte[] previous = Files.readAllBytes(file);
-        RestartSyncStore.Transaction transaction = new RestartSyncStore.Transaction();
-        transaction.stageFile(RestartSyncStore.forFile(directory, file, new ConfigScope("mod")),
+        FileTransaction transaction = new FileTransaction();
+        transaction.stage(JournalFile.forConfigFile(directory, file, new ConfigScope("mod")),
             selected.getBytes(StandardCharsets.UTF_8));
         Files.delete(file);
         Files.createDirectory(file);
         Path obstruction = file.resolve("obstruction");
         Files.writeString(obstruction, "blocks materialization after the durable commit");
-        transaction.commit();
+        assertThrows(LiteConfigException.class, transaction::commit);
         Files.delete(obstruction);
         Files.delete(file);
         Files.write(file, previous);
@@ -659,38 +687,42 @@ class RestartSyncStoreTest {
     }
 
     private static Path servers(Path directory) {
-        return directory.resolve("liteconfig").resolve("servers");
+        return LiteConfigPaths.servers(LiteConfigPaths.root(directory));
     }
 
     private static Path cachePath(Path directory, String id, String server) {
         String key = Hashing.sha256().hashString(id + "\n" + server, StandardCharsets.UTF_8).toString();
-        return servers(directory).resolve(key + ".bin");
+        return LiteConfigPaths.cache(LiteConfigPaths.root(directory)).resolve(key + LiteConfigPaths.CACHE_EXTENSION);
     }
 
-    @Config(name = "restart", sync = SyncMode.ENABLED)
+    private static Path transactions(Path directory) {
+        return LiteConfigPaths.transactions(LiteConfigPaths.root(directory));
+    }
+
+    @Config(name = "restart", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class RestartConfig {
-        @Entry(restart = true)
+        @Property(restart = true)
         public int restart = 5;
         public String immediate = "local";
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         public String local = "preference";
     }
 
-    @Config(name = "strict", sync = SyncMode.ENABLED, restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
+    @Config(name = "strict", sync = SyncMode.ENABLED, overrideOnSync = false, restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
     public static class StrictConfig {
-        @Entry(restart = true)
+        @Property(restart = true)
         public int restart = 5;
         public String immediate = "local";
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         public String local = "preference";
     }
 
-    @Config(name = "hook", sync = SyncMode.ENABLED)
+    @Config(name = "hook", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class HookConfig implements ConfigExtension {
         static boolean failSave;
         static int beforeSaves;
         static int afterLoads;
-        @Entry(restart = true)
+        @Property(restart = true)
         public int restart = 5;
         public String immediate = "local";
 
@@ -708,14 +740,14 @@ class RestartSyncStoreTest {
         }
     }
 
-    @Config(name = "immediate", sync = SyncMode.ENABLED)
+    @Config(name = "immediate", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class ImmediateConfig {
         public String value = "local";
     }
 
-    @Config(name = "publish", sync = SyncMode.ENABLED, stateCloner = PublishCloner.class)
+    @Config(name = "publish", sync = SyncMode.ENABLED, overrideOnSync = false, stateCloner = PublishCloner.class)
     public static class PublishConfig {
-        @Entry(restart = true)
+        @Property(restart = true)
         public int restart = 5;
         public String immediate = "local";
     }
@@ -735,14 +767,14 @@ class RestartSyncStoreTest {
         }
     }
 
-    @Config(name = "normalized", sync = SyncMode.ENABLED)
+    @Config(name = "normalized", sync = SyncMode.ENABLED, overrideOnSync = false)
     public static class NormalizedConfig implements ConfigExtension {
         static boolean invalidSave;
-        @Entry(restart = true)
+        @Property(restart = true)
         @AllowedValues({"safe", "fast"})
         public String mode = "safe";
         public String immediate = "local";
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         @AllowedValues({"local", "hook", "invalid"})
         public String local = "local";
 
@@ -762,7 +794,7 @@ class RestartSyncStoreTest {
     @Config(name = "world", type = ConfigType.WORLD, sync = SyncMode.ENABLED)
     public static class WorldConfig implements ConfigExtension {
         static int afterLoads;
-        @Entry(restart = true)
+        @Property(restart = true)
         public int restart = 5;
         public String immediate = "local";
 

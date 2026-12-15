@@ -18,12 +18,16 @@ public final class ConfigBytes {
         return new ConfigBytes(bytes);
     }
 
-    ConfigBytes digest(HashFunction function) {
+    public ConfigBytes digest(HashFunction function) {
         return new ConfigBytes(function.hashBytes(bytes).asBytes());
     }
 
     byte[] bytes() {
         return bytes;
+    }
+
+    public byte[] copyBytes() {
+        return bytes.clone();
     }
 
     public int size() {

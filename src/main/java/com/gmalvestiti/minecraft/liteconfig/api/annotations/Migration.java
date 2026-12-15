@@ -37,7 +37,7 @@ import java.lang.annotation.Target;
  *
  * <p>The method name is yours to choose; only {@link #from()} decides when it runs.
  *
- * <p>Keep migrations deterministic data transformations. They may run during initial holder
+ * <p>Keep migrations deterministic data transformations. They may run during initial handle
  * creation before worlds or other game state are available.
  */
 @Target(ElementType.METHOD)

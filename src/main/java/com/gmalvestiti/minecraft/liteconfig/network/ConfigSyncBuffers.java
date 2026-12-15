@@ -6,9 +6,9 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.UnpooledDirectByteBuf;
 import io.netty.buffer.UnpooledHeapByteBuf;
 
-final class ConfigSyncBuffers extends AbstractByteBufAllocator {
+public final class ConfigSyncBuffers extends AbstractByteBufAllocator {
 
-    static final ConfigSyncBuffers VALUES = new ConfigSyncBuffers();
+    public static final ConfigSyncBuffers VALUES = new ConfigSyncBuffers();
 
     private ConfigSyncBuffers() {
         super(false);

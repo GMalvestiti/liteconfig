@@ -7,6 +7,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.Objects;
 import java.util.concurrent.Executor;
@@ -57,9 +59,14 @@ public abstract class CommonClientPlatform implements Executor {
         ClientPacketListener listener = client.getConnection();
 
         if (listener != null) {
-            listener.getConnection().disconnect(Component.translatable(reason.key()).withStyle(
+            listener.getConnection().disconnect(singleLineInLog(reason).withStyle(
                 reason == TranslationKey.RESTART_REQUIRED_SERVER ? ChatFormatting.YELLOW : ChatFormatting.RED));
         }
+    }
+
+    private static MutableComponent singleLineInLog(TranslationKey reason) {
+        TranslatableContents contents = (TranslatableContents) Component.translatable(reason.key()).getContents();
+        return MutableComponent.create(new SingleLineLogContents(contents));
     }
 
     public abstract void request(ConfigSyncRequestC2SPacket packet);

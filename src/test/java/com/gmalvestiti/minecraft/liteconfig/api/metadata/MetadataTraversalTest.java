@@ -1,6 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.api.metadata;
 
-import com.gmalvestiti.minecraft.liteconfig.api.EntryNormalization;
+import com.gmalvestiti.minecraft.liteconfig.api.PropertyNormalization;
 import org.junit.jupiter.api.Test;
 
 import java.lang.ref.Reference;
@@ -116,9 +116,9 @@ class MetadataTraversalTest {
         ConfigConstraints constraints = new ConfigConstraints(
             OptionalDouble.empty(), OptionalDouble.empty(), Optional.empty(),
             OptionalInt.empty(), OptionalInt.empty(), List.of(),
-            false, false, false, false, false, EntryNormalization.NONE, false);
+            false, false, false, false, false, PropertyNormalization.NONE, false);
         return new ConfigProperty(
-            path, path.substring(path.lastIndexOf('.') + 1), "field", Object.class, null,
+            path, path.substring(path.lastIndexOf('.') + 1), "field", Object.class, Object.class, null,
             List.of(), Optional.empty(), false, synced, constraints, children);
     }
 }

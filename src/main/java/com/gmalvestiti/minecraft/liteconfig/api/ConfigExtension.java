@@ -25,13 +25,14 @@ import java.util.List;
  *     @Override
  *     public void validate(List<Violation> violations) {
  *         if (hudScale > 8) {
- *             violations.add(Violation.of("hud-scale.max", "hudScale must be <= 8, was " + hudScale));
+ *             violations.add(Violation.atPath(
+ *                 "hud-scale.max", "hudScale", "hudScale must be <= 8, was " + hudScale));
  *         }
  *     }
  * }
  * }</pre>
  *
- * <p>The holder runs hooks on its single config root. {@link #afterLoad()} runs after loading,
+ * <p>The handle runs hooks on its single config root. {@link #afterLoad()} runs after loading,
  * {@link #validate(List)} runs for loaded and candidate states, and {@link #beforeSave()} runs on
  * the private copy being written.
  */
@@ -44,8 +45,8 @@ public interface ConfigExtension {
      * object.
      *
      * <p><strong>Not called on the update path.</strong> When a caller submits a value via
-     * {@link ConfigHolder#update} or
-     * {@link ConfigHolder#updateAndSave}, this hook
+     * {@link ConfigHandle#update} or
+     * {@link ConfigHandle#updateAndSave}, this hook
      * does not run. If your {@link #validate} implementation expects values to be pre-clamped
      * by this hook, the same raw values submitted via update will fail validation. Keep
      * validators self-contained, or clamp inside the update mutator.
@@ -73,13 +74,14 @@ public interface ConfigExtension {
      * {@code ConfigError.VALIDATION_FAILED} failure; the read or update policy then decides
      * whether it throws or degrades. A strict policy puts them on
      * {@code LiteConfigException.violations()}, a fallback update policy returns them in
-     * {@code UpdateResult.Rejected}.
+     * {@code OperationResult.Rejected}.
      *
      * <pre>{@code
      * @Override
      * public void validate(List<Violation> violations) {
      *     if (maxPlayers < 1) {
-     *         violations.add(Violation.of("max-players.min", "maxPlayers must be >= 1, was " + maxPlayers));
+     *         violations.add(Violation.atPath(
+     *             "max-players.min", "maxPlayers", "maxPlayers must be >= 1, was " + maxPlayers));
      *     }
      * }
      * }</pre>

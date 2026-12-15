@@ -1,16 +1,19 @@
 package com.gmalvestiti.minecraft.liteconfig.network;
 
-import com.gmalvestiti.minecraft.liteconfig.api.EntryNormalization;
+import com.gmalvestiti.minecraft.liteconfig.api.PropertyNormalization;
+import com.gmalvestiti.minecraft.liteconfig.api.RestartSyncPolicy;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.AllowedValues;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Pattern;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 import com.gmalvestiti.minecraft.liteconfig.api.metadata.ConfigProperty;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.ConfigSyncTransactions;
+import com.gmalvestiti.minecraft.liteconfig.internal.sync.SyncedConfig;
 import com.gmalvestiti.minecraft.liteconfig.network.packet.ConfigSyncS2CPacket;
 import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.RegisteredConfigs;
 import org.junit.jupiter.api.Test;
@@ -102,6 +105,34 @@ class SyncExclusionTest {
     }
 
     @Test
+    void restartOnSectionMarksSyncedLeavesAndDefersTheirRemoteValues(@TempDir Path directory) {
+        var source = create(NestedRestartSync.class, directory.resolve("server"));
+        var target = create(NestedRestartSync.class, directory.resolve("client"));
+        var server = source.state().copyOfCanonical();
+        server.section.value = 2;
+        source.state().replace(server);
+        var sender = SyncedConfig.of(source);
+        var receiver = SyncedConfig.of(target);
+
+        try (var handle = target.access()) {
+            assertTrue(handle.isWritable());
+            assertTrue(handle.metadata().property("section.value").orElseThrow().restart());
+
+            var result = new ConfigSyncTransactions(id -> id.equals(receiver.id()) ? receiver : null)
+                .receive(new ConfigSyncS2CPacket(
+                    0, true, true, Map.of(sender.id(), sender.cachedSnapshot().data())));
+
+            assertTrue(result.completed());
+            assertTrue(result.restartRequired());
+            assertEquals(com.gmalvestiti.minecraft.liteconfig.shared.TranslationKey.RESTART_REQUIRED_SERVER,
+                result.disconnectReason());
+            assertEquals(1, handle.data().section.value);
+            assertEquals(2, handle.pending().orElseThrow().section.value);
+            assertFalse(handle.isWritable());
+        }
+    }
+
+    @Test
     void changingOneLeafStillSendsOtherSelectedValues(@TempDir Path directory) {
         var source = create(InheritedSync.class, directory.resolve("server"));
         var first = source.state().copyOfCanonical();
@@ -171,30 +202,30 @@ class SyncExclusionTest {
 
     @Config(name = "inherited-exclusion", sync = SyncMode.ENABLED)
     public static class InheritedSync {
-        @Entry(sync = SyncMode.INHERIT)
+        @Property(sync = SyncMode.INHERIT)
         public int shared = 1;
-        @Entry(sync = SyncMode.DISABLED, restart = true)
+        @Property(sync = SyncMode.DISABLED, restart = true)
         public String local = "default";
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         public Rules privateSection = new Rules();
-        @Entry(comment = "Inherits synchronization without a sync argument.")
+        @Property(comment = "Inherits synchronization without a sync argument.")
         public Rules rules = new Rules();
     }
 
     @Config(name = "selected-exclusion")
     public static class SelectedSync {
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         public int local = 1;
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         public Rules privateSection = new Rules();
-        @Entry(sync = SyncMode.ENABLED)
+        @Property(sync = SyncMode.ENABLED)
         public Rules rules = new Rules();
     }
 
     public static class Rules {
-        @Entry(sync = SyncMode.ENABLED)
+        @Property(sync = SyncMode.ENABLED)
         public int limit = 4;
-        @Entry(sync = SyncMode.DISABLED)
+        @Property(sync = SyncMode.DISABLED)
         public String local = "nested default";
     }
 
@@ -203,11 +234,22 @@ class SyncExclusionTest {
         @AllowedValues({"MySQL", "SQLite"})
         @Pattern("[a-z]+")
         public String database = "SQLite";
-        @Entry(restart = true)
-        @AllowedValues(value = {"Fast", "Safe"}, normalize = EntryNormalization.UPPER_CASE)
+        @Property(restart = true)
+        @AllowedValues(value = {"Fast", "Safe"}, normalize = PropertyNormalization.UPPER_CASE)
         @Pattern("[A-Z]+")
         public String mode = "Safe";
-        @AllowedValues(value = "Custom", normalize = EntryNormalization.NONE)
+        @AllowedValues(value = "Custom", normalize = PropertyNormalization.NONE)
         public String preserved = "CuStOm";
+    }
+
+    @Config(name = "nested-restart-sync", sync = SyncMode.ENABLED,
+        restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
+    public static class NestedRestartSync {
+        @Property(restart = true)
+        public RestartSection section = new RestartSection();
+    }
+
+    public static class RestartSection {
+        public int value = 1;
     }
 }

@@ -13,24 +13,22 @@ import java.nio.file.Path;
 
 public final class Platform {
 
+    private Platform() {}
+
     public static boolean isClient() {
-        //? if fabric {
         try {
+            //? if fabric {
             return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT;
+            //?} elif neoforge {
+                /*//? if >=1.21.11 {
+                return FMLEnvironment.getDist() == Dist.CLIENT;
+                //?} else {
+                /^return FMLEnvironment.dist == Dist.CLIENT;
+                ^///?}
+            *///?}
         } catch (IllegalStateException | NullPointerException unavailable) {
             return false;
         }
-        //?} elif neoforge {
-        /*try {
-            //? if >=1.21.11 {
-            return FMLEnvironment.getDist() == Dist.CLIENT;
-            //?} else {
-            /^return FMLEnvironment.dist == Dist.CLIENT;
-            ^///?}
-        } catch (IllegalStateException unavailable) {
-            return false;
-        }
-        *///?}
     }
 
     public static Path getConfigDir() {

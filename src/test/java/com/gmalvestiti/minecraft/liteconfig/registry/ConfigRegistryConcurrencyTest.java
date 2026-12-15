@@ -1,7 +1,7 @@
 package com.gmalvestiti.minecraft.liteconfig.registry;
 
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigExtension;
-import com.gmalvestiti.minecraft.liteconfig.api.ConfigHolder;
+import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigSubscription;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.FailurePolicy;
@@ -13,7 +13,7 @@ import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
 import com.gmalvestiti.minecraft.liteconfig.support.ConfigRegistryIsolation;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.support.TestSyncPlatform;
-import com.gmalvestiti.minecraft.liteconfig.storage.ConfigFileOwnership;
+import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -172,21 +172,21 @@ class ConfigRegistryConcurrencyTest {
     void failedCreationClosesRetainedAccessAndSubscriptionsAndAllowsRetry(@TempDir Path directory) throws Exception {
         ConfigFileOwnership ownership = new ConfigFileOwnership();
         AtomicReference<RegisteredConfig<?>> retained = new AtomicReference<>();
-        AtomicReference<ConfigHolder<?>> access = new AtomicReference<>();
+        AtomicReference<ConfigHandle<?>> access = new AtomicReference<>();
         AtomicReference<ConfigSubscription> subscription = new AtomicReference<>();
         AtomicReference<Object> published = new AtomicReference<>();
         IllegalStateException primary = new IllegalStateException("First acquisition failed");
         assertSame(primary, assertThrows(IllegalStateException.class, () -> RegisteredConfig.create(TestFixtures.SimpleConfig.class, new ConfigScope("mod"), directory, ownership, registration -> {
             retained.set(registration);
-            ConfigHolder<?> holder = registration.access();
-            access.set(holder);
-            published.set(holder.data());
-            subscription.set(holder.onUpdate(config -> fail("failed registration event")));
+            ConfigHandle<?> handle = registration.access();
+            access.set(handle);
+            published.set(handle.data());
+            subscription.set(handle.onUpdate(config -> fail("failed registration event")));
             throw primary;
         })));
         assertSame(access.get(), retained.get().access());
-        assertEquals(ConfigError.HOLDER_CLOSED, assertThrows(LiteConfigException.class, access.get()::copy).error());
-        assertEquals(ConfigError.HOLDER_CLOSED, assertThrows(LiteConfigException.class, () -> access.get().update(config -> {
+        assertEquals(ConfigError.HANDLE_CLOSED, assertThrows(LiteConfigException.class, access.get()::copy).error());
+        assertEquals(ConfigError.HANDLE_CLOSED, assertThrows(LiteConfigException.class, () -> access.get().update(config -> {
         })).error());
         assertSame(ConfigSubscription.NONE, access.get().onUpdate(config -> {
         }));
@@ -361,21 +361,25 @@ class ConfigRegistryConcurrencyTest {
     }
 
     private static void assertEmptyRegistry() throws Exception {
-        assertTrue(((Map<?, ?>) field("REGISTRATIONS").get(null)).isEmpty());
+        assertTrue(registrations().isEmpty());
     }
 
     private static Path activeWorldRoot() {
         try {
-            return (Path) field("activeWorldRoot").get(null);
+            return (Path) staticField("activeWorldRoot");
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError(failure);
         }
     }
 
-    private static Field field(String name) throws NoSuchFieldException {
+    private static Map<?, ?> registrations() throws ReflectiveOperationException {
+        return (Map<?, ?>) staticField("REGISTRATIONS");
+    }
+
+    private static Object staticField(String name) throws ReflectiveOperationException {
         Field field = ConfigRegistry.class.getDeclaredField(name);
         field.setAccessible(true);
-        return field;
+        return field.get(null);
     }
 
     private static Object instanceField(Object target, String name) throws ReflectiveOperationException {

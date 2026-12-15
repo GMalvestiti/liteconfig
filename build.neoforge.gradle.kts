@@ -1,16 +1,18 @@
+import dev.kikugie.stonecutter.controller.task.StonecutterTaskMutexService
+
 plugins {
     id("build.common")
-    id("neoforge.mutex")
-    id("net.neoforged.moddev") version "2.0.144"
+    // https://plugins.gradle.org/plugin/net.neoforged.moddev
+    id("net.neoforged.moddev") version "2.0.148"
 }
 
-version = "${property("mod.version")}-${sc.current.version}"
+version = "${sc.properties["mod.version"]}-${sc.current.version}"
 
-if (property("dev.snapshot").toString().toBoolean()) {
+if (sc.properties["dev.snapshot"].toBoolean()) {
     version = "$version-SNAPSHOT"
 }
 
-base.archivesName = "${property("mod.id")}-neoforge"
+base.archivesName = "${sc.properties["mod.id"]}-neoforge"
 
 sourceSets.main {
     resources.srcDir("src/main/resources")
@@ -41,12 +43,12 @@ java {
 }
 
 neoForge {
-    version = property("deps.neoforge_loader") as String
+    version = sc.properties["deps.neoforge_loader"]
 
     validateAccessTransformers = true
 
     mods {
-        register("${property("mod.id")}") {
+        register(sc.properties["mod.id"]) {
             sourceSet(sourceSets.main.get())
         }
     }
@@ -61,8 +63,8 @@ neoForge {
         register("client") {
             client()
             gameDirectory = file("../../runClient/")
-            programArgument("--username=${property("dev.username")}")
-            programArgument("--uuid=${property("dev.uuid")}")
+            programArgument("--username=${sc.properties["dev.username"]}")
+            programArgument("--uuid=${sc.properties["dev.uuid"]}")
         }
 
         register("server") {
@@ -73,7 +75,7 @@ neoForge {
 
     unitTest {
         enable()
-        testedMod.set(mods.getByName("${property("mod.id")}"))
+        testedMod.set(mods.getByName(sc.properties["mod.id"]))
     }
 }
 
@@ -88,11 +90,11 @@ tasks {
 
         dependsOn(build)
 
-        inputs.property("version", project.property("mod.version"))
+        inputs.property("version", sc.properties["mod.version"])
 
         from(distributionJar)
 
-        into(rootProject.layout.buildDirectory.file("libs/${project.property("mod.version")}"))
+        into(rootProject.layout.buildDirectory.file("libs/${sc.properties["mod.version"]}"))
     }
 
     processResources {
@@ -128,6 +130,7 @@ tasks {
 
     named("createMinecraftArtifacts") {
         dependsOn("stonecutterGenerate")
+        usesService(StonecutterTaskMutexService.create(gradle, name))
     }
 }
 
@@ -145,7 +148,7 @@ afterEvaluate {
 
 publishMods {
     file.set(distributionJar)
-    displayName.set("${property("mod.name")} NeoForge ${property("mod.version")} for ${property("publish.start")}")
+    displayName.set("${sc.properties["mod.name"]} NeoForge ${sc.properties["mod.version"]} for ${sc.properties["publish.start"]}")
     modLoaders.add("neoforge")
 
     curseforge {

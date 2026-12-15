@@ -1,8 +1,10 @@
 import org.apache.tools.ant.taskdefs.condition.Os
+import org.jetbrains.gradle.ext.settings
+import org.jetbrains.gradle.ext.taskTriggers
 
 plugins {
-    id("dev.kikugie.stonecutter")
     id("io.github.gradle-nexus.publish-plugin") version "2.0.0"
+    id("org.jetbrains.gradle.plugin.idea-ext") version "1.4.1"
 }
 
 stonecutter active "26.1-fabric"
@@ -21,11 +23,11 @@ stonecutter parameters {
         match(loader, "fabric", "neoforge")
     }
 
-    swaps["mod_id"] = "\"${properties.get<String>("mod.id")}\";"
-    swaps["mod_version"] = "\"${properties.get<String>("mod.version")}\";"
-    swaps["minecraft"] = "\"${node.metadata.version}\";"
-    constants["debug"] = properties.get<String>("dev.debug").toBoolean()
-    constants["datagen"] = properties.get<String>("dev.datagen").toBoolean()
+    swaps["mod_id"] = "\"${properties["mod.id"]}\";"
+    swaps["mod_version"] = "\"${properties["mod.version"]}\";"
+    swaps["minecraft"] = "\"${current.version}\";"
+    constants["debug"] = properties["dev.debug"].toBoolean()
+    constants["datagen"] = properties["dev.datagen"].toBoolean()
 
     replacements {
         string(current.parsed >= "1.21.11") {
@@ -43,6 +45,18 @@ stonecutter parameters {
 }
 
 tasks {
+    register<Copy>("installGitHooks") {
+        group = "help"
+        description = "Installs git hooks for the project"
+
+        from(file("scripts/pre-commit"))
+        into(file(".git/hooks"))
+
+        filePermissions {
+            unix("rwxr-xr-x")
+        }
+    }
+
     register<Exec>("publishMaven") {
         group = "custom"
         description = "Publish all versions to the Maven repository"
@@ -115,4 +129,8 @@ nexusPublishing {
             password.set(providers.gradleProperty("sonatypePassword").orNull)
         }
     }
+}
+
+idea.project.settings.taskTriggers {
+    afterSync(tasks.named("installGitHooks"))
 }

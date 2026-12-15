@@ -1,9 +1,10 @@
 package com.gmalvestiti.minecraft.liteconfig.api.metadata;
 
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
-import com.gmalvestiti.minecraft.liteconfig.api.annotations.Entry;
+import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -11,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -18,13 +20,14 @@ import java.util.stream.Stream;
 /**
  * One value in a config file, described without reading it.
  *
- * <p>A property knows where it lives in the file, what type it is, what it defaults to, and what
- * it will accept. That is everything a config screen needs to render a control:
+ * <p>A property describes its persisted path, Java field, raw and generic types, default, and
+ * declared constraints. A screen can use it to choose a control and bind that control to a
+ * private config copy:
  *
  * <pre>{@code
  * for (ConfigProperty property : metadata.flatten().toList()) {
  *     if (property.children().isEmpty()) {
- *         addControl(property.path(), property.type(), property.defaultValue(), property.constraints());
+ *         addControl(property.path(), property.declaredType(), property.defaultValue(), property.constraints());
  *     }
  * }
  * }</pre>
@@ -35,15 +38,17 @@ import java.util.stream.Stream;
  * @param path dotted location in the file, such as {@code "hud.scale"}; unique within a metadata tree
  * @param key the key this property is written under, without its parents
  * @param fieldName the Java field name, which differs from {@link #key()} when
- *                  {@link Entry#name()} renames it
- * @param type the declared Java type
+ *                  {@link Property#name()} renames it
+ * @param type the raw Java class
+ * @param declaredType the full declared type, including generic arguments
  * @param defaultValue the value a fresh config starts with; {@code null} for nested object
  *                     properties and fields that default to {@code null}
- * @param comment the lines declared with {@link Entry#comment()}, empty when undocumented
- * @param translationKey the key from {@link Entry#translationKey()}, empty when unset
- * @param restart whether {@link Entry#restart()} defers changes until the ownership scope restarts
+ * @param comment the lines declared with {@link Property#comment()}, empty when undocumented
+ * @param translationKey the key from {@link Property#translationKey()}, empty when unset
+ * @param restart whether this property or one of its enclosing sections uses
+ *                {@link Property#restart()} to defer changes until the ownership scope restarts
  * @param sync whether this value travels from the server to connected clients, resolved from
- *             {@link Config#sync()} and {@link Entry#sync()}; a disabled enclosing section
+ *             {@link Config#sync()} and {@link Property#sync()}; a disabled enclosing section
  *             overrides inherited or explicitly enabled sync; {@code false} unless something
  *             asked for it
  * @param constraints the rules this value must satisfy; {@link ConfigConstraints#isEmpty()} when free
@@ -54,6 +59,7 @@ public record ConfigProperty(
     String key,
     String fieldName,
     Class<?> type,
+    Type declaredType,
     Object defaultValue,
     List<String> comment,
     Optional<String> translationKey,
@@ -63,7 +69,17 @@ public record ConfigProperty(
     List<ConfigProperty> children
 ) {
 
+    /**
+     * Copies the metadata lists and snapshots the declared default.
+     *
+     * @param defaultValue declared default; arrays and nested collections are copied, while
+     *                     mutable custom-codec values retain their identity
+     * @param comment      lines describing the property; copied into an immutable list
+     * @param children     nested properties; copied into an immutable list
+     * @throws NullPointerException if {@code comment}, {@code children}, or their elements are {@code null}
+     */
     public ConfigProperty {
+        Objects.requireNonNull(declaredType, "declaredType");
         defaultValue = immutableDefault(defaultValue);
         comment = List.copyOf(comment);
         children = List.copyOf(children);
@@ -72,10 +88,11 @@ public record ConfigProperty(
     /**
      * Returns this property's declared default.
      *
-     * <p>Collection and map defaults are recursively wrapped in immutable snapshots. An array is
-     * copied on each call, so callers may edit that copy without changing the metadata. Mutable
-     * custom-codec values remain shared references and must be treated as read-only or copied
-     * before preparing an editable value:
+     * <p>Collection and map defaults are recursively wrapped in immutable snapshots. Arrays and
+     * their nested collections are copied on each call; the returned array can be edited without
+     * changing the metadata, while nested collections remain immutable. Mutable custom-codec
+     * values remain shared references and must be treated as read-only or copied before preparing
+     * an editable value:
      *
      * <pre>{@code
      * List&lt;String&gt; defaults = new ArrayList&lt;&gt;(
