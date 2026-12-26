@@ -3,7 +3,7 @@ import dev.kikugie.stonecutter.controller.task.StonecutterTaskMutexService
 plugins {
     id("build.common")
     // https://plugins.gradle.org/plugin/net.neoforged.moddev
-    id("net.neoforged.moddev") version "2.0.148"
+    id("net.neoforged.moddev") version "2.0.151"
 }
 
 version = "${sc.properties["mod.version"]}-${sc.current.version}"
