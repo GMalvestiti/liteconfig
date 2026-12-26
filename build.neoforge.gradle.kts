@@ -71,6 +71,21 @@ neoForge {
             server()
             programArgument("--nogui")
         }
+
+        register("data") {
+            if (sc.current.parsed < "1.21.4") {
+                data()
+            } else {
+                clientData()
+            }
+
+            programArguments.addAll(
+                "--mod", property("mod.id") as String,
+                "--all",
+                "--output", file("src/main/generated").absolutePath,
+                "--existing", file("src/main/resources").absolutePath
+            )
+        }
     }
 
     unitTest {

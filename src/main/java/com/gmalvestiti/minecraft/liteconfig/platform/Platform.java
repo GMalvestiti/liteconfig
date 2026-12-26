@@ -36,6 +36,6 @@ public final class Platform {
         return FabricLoader.getInstance().getConfigDir();
         //?} elif neoforge {
         /*return FMLPaths.CONFIGDIR.get();
-         *///?}
+        *///?}
     }
 }

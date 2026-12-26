@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 public final class LiteConfigCommon {
 
     public static final String MOD_ID = /*$ mod_id*/ "liteconfig";
-    private static final Logger LOGGER = LoggerFactory.getLogger(LiteConfigCommon.MOD_ID);
+    public static final Logger LOGGER = LoggerFactory.getLogger(LiteConfigCommon.MOD_ID);
 
     private LiteConfigCommon() {}
 
@@ -14,7 +14,7 @@ public final class LiteConfigCommon {
         LOGGER.info("[{}] {}", LiteConfigCommon.MOD_ID, message);
     }
 
-    public static void error(String message, Throwable failure) {
-        LOGGER.error("[{}] {}", LiteConfigCommon.MOD_ID, message, failure);
+    public static void error(String message, Exception e) {
+        LOGGER.error("[{}] {}", LiteConfigCommon.MOD_ID, message, e);
     }
 }
