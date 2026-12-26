@@ -15,6 +15,8 @@
 Lite Config turns a plain Java class into a JSON5 or TOML config file. It handles loading,
 validation, saving, migrations, and server sync, so your mod only reads the values.
 
+Test
+
 ```java
 @Config(name = "mymod", type = ConfigType.CLIENT, format = ConfigFormat.JSON)
 public final class MyModConfig {
