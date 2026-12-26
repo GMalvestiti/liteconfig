@@ -197,8 +197,8 @@ afterEvaluate {
                     licenses {
                         license {
                             name.set(prop("mod.license"))
-                            url.set("${prop("mod.contact_sources")}/-/blob/main/LICENSE.md")
-                            distribution.set("${prop("mod.contact_sources")}/-/blob/main/LICENSE.md")
+                            url.set("${prop("mod.contact_sources")}/blob/main/LICENSE")
+                            distribution.set("${prop("mod.contact_sources")}/blob/main/LICENSE")
                         }
                     }
 
@@ -206,14 +206,14 @@ afterEvaluate {
                         developer {
                             id.set(prop("mod.author"))
                             name.set(prop("mod.author"))
-                            url.set("https://gitlab.com/${prop("mod.author")}")
+                            url.set("https://github.com/${prop("mod.author")}")
                         }
                     }
 
                     scm {
                         url.set(prop("mod.contact_sources"))
-                        connection.set("scm:git:https://gitlab.com/${prop("mod.author")}/${prop("mod.id")}.git")
-                        developerConnection.set("scm:git:ssh://git@gitlab.com/${prop("mod.author")}/${prop("mod.id")}.git")
+                        connection.set("scm:git:https://github.com/${prop("mod.author")}/${prop("mod.id")}.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/${prop("mod.author")}/${prop("mod.id")}.git")
                     }
 
                     val bundledCoords = listOfNotNull(
