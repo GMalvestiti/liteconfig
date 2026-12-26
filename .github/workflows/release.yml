@@ -7,6 +7,10 @@ on:
         description: "Version of the release"
         required: true
 
+concurrency:
+    group: release
+    cancel-in-progress: true
+
 permissions:
     contents: write
 
@@ -16,7 +20,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
 
       - name: Set up JDK (Temurin)
         uses: actions/setup-java@v5

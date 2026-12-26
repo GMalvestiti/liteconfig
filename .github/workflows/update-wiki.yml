@@ -1,0 +1,46 @@
+name: Update Wiki
+
+on:
+    push:
+        branches: [main]
+        paths:
+            - "wiki/**"
+            - ".github/workflows/update-wiki.yml"
+    workflow_dispatch:
+
+concurrency:
+    group: update-wiki
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    update-wiki:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v6
+              with:
+                  path: repo
+
+            - name: Checkout wiki
+              uses: actions/checkout@v6
+              with:
+                  repository: ${{ github.repository }}.wiki
+                  path: temp-wiki
+
+            - name: Mirror wiki
+              env:
+                  ACTOR: ${{ github.actor }}
+                  ACTOR_ID: ${{ github.actor_id }}
+              run: |
+                  set -e
+                  rsync -a --delete --exclude='.git' repo/wiki/ temp-wiki/
+                  cd temp-wiki
+                  git config user.name "$ACTOR"
+                  git config user.email "${ACTOR_ID}+${ACTOR}@https://github.com"
+                  git add -A
+                  git diff --cached --quiet || (git commit -m "[auto] sync wiki from main" && git push)
