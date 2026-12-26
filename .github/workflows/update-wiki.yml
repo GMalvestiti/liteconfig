@@ -26,13 +26,27 @@ jobs:
                 with:
                     path: repo
 
+            -   name: Check for wiki source
+                id: wiki_source
+                run: |
+                    if [ -d repo/wiki ]; then
+                        echo "exists=true" >> "$GITHUB_OUTPUT"
+                    else
+                        echo "Wiki source directory repo/wiki does not exist; skipping sync."
+                        echo "exists=false" >> "$GITHUB_OUTPUT"
+                    fi
+
             -   name: Checkout wiki
+                id: wiki_checkout
+                if: steps.wiki_source.outputs.exists == 'true'
+                continue-on-error: true
                 uses: actions/checkout@v6
                 with:
                     repository: ${{ github.repository }}.wiki
                     path: temp-wiki
 
             -   name: Mirror wiki
+                if: steps.wiki_source.outputs.exists == 'true' && steps.wiki_checkout.outcome == 'success'
                 env:
                     ACTOR: ${{ github.actor }}
                     ACTOR_ID: ${{ github.actor_id }}
