@@ -41,6 +41,6 @@ jobs:
                   rsync -a --delete --exclude='.git' repo/wiki/ temp-wiki/
                   cd temp-wiki
                   git config user.name "$ACTOR"
-                  git config user.email "${ACTOR_ID}+${ACTOR}@https://github.com"
+                  git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
                   git add -A
                   git diff --cached --quiet || (git commit -m "[auto] sync wiki from main" && git push)
