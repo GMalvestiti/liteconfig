@@ -79,33 +79,33 @@ tasks {
         group = "custom"
         description = "Publish all versions to the mod repositories"
 
-        dependsOn(stonecutter.tasks.named("publishMods"))
+        dependsOn(stonecutter.tasks.names("publishMods").map { it.values })
     }
 
     register("runActiveClient") {
         group = "custom"
         description = "Run client of the active Stonecutter version"
-        dependsOn(stonecutter.current!!.project + ":runClient")
+        dependsOn(stonecutter.active!!.project + ":runClient")
     }
 
     register("runActiveServer") {
         group = "custom"
         description = "Run server of the active Stonecutter version"
-        dependsOn(stonecutter.current!!.project + ":runServer")
+        dependsOn(stonecutter.active!!.project + ":runServer")
     }
 
     register("runActiveTest") {
         group = "custom"
         description = "Run test of the active Stonecutter version"
-        dependsOn(stonecutter.current!!.project + ":test")
+        dependsOn(stonecutter.active!!.project + ":test")
     }
 }
 
 nexusPublishing {
 
-    packageGroup.set("${properties["mod.group"]}")
+    packageGroup.set(stonecutter.properties["mod.group"])
 
-    val isSnapshot = properties["dev.snapshot"]?.toString()?.toBoolean() ?: false
+    val isSnapshot = stonecutter.properties.getAsOrNull("dev.snapshot", Boolean::class.java) ?: false
     useStaging.set(!isSnapshot)
 
     repositories {
