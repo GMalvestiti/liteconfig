@@ -118,7 +118,7 @@ public final class ConfigFieldListeners<T> {
             }
 
             Optional<Method> listener = property.listener();
-            listener.ifPresent(method -> listeners.add(new ConfigFieldListener(chain, bind(method, field, scope))));
+            listener.ifPresent(method -> listeners.add(new ConfigFieldListener(List.of(chain), bind(method, field, scope))));
 
             if (fields.descendable(property)) {
                 collect(property.type(), fields, chain, ancestors, listeners, scope);

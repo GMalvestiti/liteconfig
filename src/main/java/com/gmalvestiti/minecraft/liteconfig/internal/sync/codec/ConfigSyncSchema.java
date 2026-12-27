@@ -50,7 +50,7 @@ public final class ConfigSyncSchema<T> {
 
             SyncValueCodecs.Resolved resolved = SyncValueCodecs.resolve(type, property, model.scope());
 
-            resolvedValues.add(new SyncedValue(property.path(), chain, type, resolved.codec(), resolved.schema(), property.restart()));
+            resolvedValues.add(new SyncedValue(property.path(), List.of(chain), type, resolved.codec(), resolved.schema(), property.restart()));
         }
 
         DeclaredConfig declaration = DeclaredConfig.of(model.type());

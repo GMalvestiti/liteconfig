@@ -8,16 +8,38 @@ import com.gmalvestiti.minecraft.liteconfig.internal.schema.reflection.ConfigFie
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SuppressWarnings({"java:S1144", "java:S1172"})
 class ConfigFieldListenersTest {
+
+    @Test
+    void testListenerFieldChainHasStableValueEquality() throws NoSuchFieldException {
+        Field field = ArrayConfig.class.getDeclaredField("values");
+        Field otherField = DirectConfig.class.getDeclaredField("value");
+        MethodHandle handle = MethodHandles.constant(Object.class, "value");
+        List<Field> chain = new ArrayList<>(List.of(field));
+        ConfigFieldListener listener = new ConfigFieldListener(chain, handle);
+        ConfigFieldListener equal = new ConfigFieldListener(List.of(field), handle);
+
+        chain.add(otherField);
+
+        assertEquals(equal, listener);
+        assertEquals(equal.hashCode(), listener.hashCode());
+        assertNotEquals(new ConfigFieldListener(chain, handle), listener);
+        List<Field> storedChain = listener.chain();
+        assertThrows(UnsupportedOperationException.class, () -> storedChain.add(otherField));
+    }
 
     @Test
     void testRecoversAfterAnErrorFromADirectListener() {
@@ -247,14 +269,18 @@ class ConfigFieldListenersTest {
         @Property(listener = "changed")
         int value = 1;
 
-        private void changed(int oldValue, int newValue, boolean fromSync) {}
+        private void changed(int oldValue, int newValue, boolean fromSync) {
+            // Empty
+        }
     }
 
     static class StaticListenerConfig {
         @Property(listener = "changed")
         int value = 1;
 
-        private static void changed(Integer oldValue, Integer newValue, boolean fromSync) {}
+        private static void changed(Integer oldValue, Integer newValue, boolean fromSync) {
+            // Emptyv
+        }
     }
 
     static class ReturningListenerConfig {
@@ -270,7 +296,9 @@ class ConfigFieldListenersTest {
         @Property(listener = "changed")
         int value = 1;
 
-        private void changed(Integer oldValue, Integer newValue, Boolean fromSync) {}
+        private void changed(Integer oldValue, Integer newValue, Boolean fromSync) {
+            // Empty
+        }
     }
 
     static class InheritedListenerOwner {
