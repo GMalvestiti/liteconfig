@@ -16,7 +16,7 @@ final class BuiltInValueCodecs {
                 throw new DecoderException("Invalid synced character " + value);
             }
             return (char) value.intValue();
-        }, value -> (int) value);
+        }, value -> (int) value.charValue());
 
     private static final StreamCodec<ByteBuf, Long> LONG =
         StreamCodec.of(ByteBuf::writeLong, ByteBuf::readLong);
@@ -43,6 +43,7 @@ final class BuiltInValueCodecs {
 
     private BuiltInValueCodecs() {}
 
+    @SuppressWarnings("java:S1452")
     static StreamCodec<ByteBuf, ?> find(Class<?> type) {
         if (BuiltInTypes.isTextValue(type)) {
             return ByteBufCodecs.STRING_UTF8.map(text -> {
@@ -57,7 +58,7 @@ final class BuiltInValueCodecs {
         return type.isEnum() ? enumCodec(type) : CODECS.get(type);
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
+    @SuppressWarnings({"rawtypes", "unchecked", "java:S1452"})
     private static StreamCodec<ByteBuf, ?> enumCodec(Class<?> enumType) {
         return ByteBufCodecs.STRING_UTF8.map(
             name -> Enum.valueOf((Class<? extends Enum>) enumType, name),

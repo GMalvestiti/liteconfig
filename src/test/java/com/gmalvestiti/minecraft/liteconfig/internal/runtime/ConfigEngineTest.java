@@ -118,7 +118,8 @@ class ConfigEngineTest {
         );
 
         assertThrows(LiteConfigException.class, engine::load);
-        assertThrows(LiteConfigException.class, () -> engine.save(new TestFixtures.HookFailureConfig()));
+        TestFixtures.HookFailureConfig config = new TestFixtures.HookFailureConfig();
+        assertThrows(LiteConfigException.class, () -> engine.save(config));
     }
 
     @Test
@@ -129,8 +130,10 @@ class ConfigEngineTest {
             source -> source
         );
 
+        TestFixtures.ConfigWithExtension config = new TestFixtures.ConfigWithExtension();
+
         LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> engine.save(new TestFixtures.ConfigWithExtension()));
+            () -> engine.save(config));
 
         assertEquals(com.gmalvestiti.minecraft.liteconfig.exception.ConfigError.INVALID_STATE_COPY,
             failure.error());

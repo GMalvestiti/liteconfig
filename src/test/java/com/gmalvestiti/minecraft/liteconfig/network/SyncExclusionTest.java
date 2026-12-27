@@ -26,6 +26,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -145,7 +146,7 @@ class SyncExclusionTest {
         source.state().replace(next);
 
         var changed = sender.changedSnapshot();
-        assertTrue(changed != null);
+        assertNotNull(changed);
         var target = create(InheritedSync.class, directory.resolve("client"));
         var receiver = SyncedConfig.of(target);
         var result = new ConfigSyncTransactions(id -> id.equals(receiver.id()) ? receiver : null)

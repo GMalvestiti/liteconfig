@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 import static org.mockito.Mockito.mock;
 
 /** Mutable fake runtime for tests that exercise one service at a time. */
+@SuppressWarnings("java:S1186")
 public final class TestSyncPlatform {
     static {
         SharedConstants.tryDetectVersion();

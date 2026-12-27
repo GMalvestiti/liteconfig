@@ -16,7 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.Connection;
@@ -76,8 +75,7 @@ class PlatformStrategyTest {
         when(listener.getConnection()).thenReturn(connection);
         CommonClientPlatform platform = new CommonClientPlatform(client) {
             @Override
-            public void request(ConfigSyncRequestC2SPacket packet) {
-            }
+            public void request(ConfigSyncRequestC2SPacket packet) {}
         };
 
         platform.disconnect(TranslationKey.RESTART_REQUIRED_SERVER);
@@ -208,8 +206,9 @@ class PlatformStrategyTest {
         when(server.getWorldPath(LevelResource.ROOT)).thenReturn(directory.resolve("world"));
         try (var handle = TestFixtures.handle(BrokenLifecycleWorldConfig.class, directory.resolve("config"))
             .label("mod").create()) {
+            CommonServerPlatform platform = serverPlatform(server);
             assertThrows(LiteConfigException.class,
-                () -> CommonServerPlatform.starting(serverPlatform(server)));
+                () -> CommonServerPlatform.starting(platform));
             assertNull(CommonServerPlatform.current());
             assertTrue(CommonServerPlatform.stopped(server));
             assertFalse(handle.isActive());
@@ -231,8 +230,7 @@ class PlatformStrategyTest {
         when(second.getRemoteAddress()).thenReturn(new InetSocketAddress("192.0.2.12", 49152));
         CommonClientPlatform platform = new CommonClientPlatform(client) {
             @Override
-            public void request(ConfigSyncRequestC2SPacket packet) {
-            }
+            public void request(ConfigSyncRequestC2SPacket packet) {}
         };
         ClientConfigSync.bind(platform);
         AtomicInteger applied = new AtomicInteger();
@@ -261,8 +259,7 @@ class PlatformStrategyTest {
         TestClient client = client(currentListener);
         CommonClientPlatform platform = new CommonClientPlatform(client) {
             @Override
-            public void request(ConfigSyncRequestC2SPacket packet) {
-            }
+            public void request(ConfigSyncRequestC2SPacket packet) {}
         };
         ClientConfigSync.bind(platform);
         assertEquals(ConnectionType.DISCONNECTED, platform.connectionType());
@@ -373,8 +370,7 @@ class PlatformStrategyTest {
             }
 
             @Override
-            protected void send(ServerPlayer player, CustomPacketPayload packet) {
-            }
+            protected void send(ServerPlayer player, CustomPacketPayload packet) {}
         };
     }
 

@@ -50,7 +50,7 @@ public final class ConfigRegistryIsolation implements BeforeEachCallback, AfterE
         registrations.clear();
         Object ownership = staticField(ConfigRegistry.class, "OWNERSHIP").get(null);
         clearMap(staticField(ownership.getClass(), "owners").get(ownership));
-        setStaticField(ConfigRegistry.class, "activeWorldRoot", null);
+        setStaticField(ConfigRegistry.class, "ACTIVE_WORLD_ROOT", null);
         setStaticField(ConfigRegistry.class, "worldVersion", 0L);
 
         clearMap(staticField(ConfigSyncRegistry.class, "SYNCED").get(null));

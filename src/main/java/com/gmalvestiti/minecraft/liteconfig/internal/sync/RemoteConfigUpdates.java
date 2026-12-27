@@ -30,7 +30,7 @@ public final class RemoteConfigUpdates<T> {
         this.config = owner.config;
     }
 
-    public Prepared<T> prepare(ConfigBytes payload) {
+    public RemoteUpdate<T> prepare(ConfigBytes payload) {
         owner.cachedSnapshot();
         var fieldAccess = config.model().fieldAccess();
 
@@ -54,13 +54,14 @@ public final class RemoteConfigUpdates<T> {
                 && (owner.overridesOnSync
                     || owner.carriesRestartValues && (restartRequired || config.runtime().hasPendingCandidate()));
 
-            return new Prepared<>(this, current, candidate, active, restartRequired, stagesRestartFile,
-                config.runtime().checkpoint(), owner.restartStore(), payload);
+            return new RemoteUpdate<>(this, new RemoteUpdate.UpdateStates<>(current, candidate, active),
+                restartRequired, stagesRestartFile, config.runtime().checkpoint(), owner.restartStore(), payload);
         });
     }
 
-    private boolean commit(Prepared<T> prepared, FileTransaction caches) {
-        if (config.runtime().isStale(prepared.before)) {
+    @SuppressWarnings("java:S1181")
+    boolean commit(RemoteUpdate<T> prepared, FileTransaction caches) {
+        if (config.runtime().isStale(prepared.states.before())) {
             return false;
         }
 
@@ -69,7 +70,7 @@ public final class RemoteConfigUpdates<T> {
         }
 
         return config.runtime().writing(() -> {
-            if (config.runtime().isStale(prepared.before)) {
+            if (config.runtime().isStale(prepared.states.before())) {
                 return false;
             }
 
@@ -83,7 +84,7 @@ public final class RemoteConfigUpdates<T> {
         });
     }
 
-    private void stage(Prepared<T> prepared, FileTransaction caches) {
+    private void stage(RemoteUpdate<T> prepared, FileTransaction caches) {
         prepared.store.stage(caches, prepared.payload);
 
         if (!prepared.stagesRestartFile) {
@@ -94,18 +95,19 @@ public final class RemoteConfigUpdates<T> {
         T local = config.engine().restartFileState(config.declaredDefaults());
         config.guard().normalize(local);
 
-        if (!changesPersistedValues(fieldAccess, local, prepared.candidate)) {
+        T candidate = prepared.states.candidate();
+        if (!changesPersistedValues(fieldAccess, local, candidate)) {
             return;
         }
 
-        copyPersisted(prepared.candidate, local);
+        copyPersisted(candidate, local);
 
         ConfigStorage.PreparedWrite file = config.engine().prepareRestartWrite(local, saved -> {
-            copyPersisted(prepared.candidate, saved);
+            copyPersisted(candidate, saved);
 
             config.guard().normalizeAndValidate(saved);
 
-            if (changesPersistedValues(fieldAccess, saved, prepared.candidate)) {
+            if (changesPersistedValues(fieldAccess, saved, candidate)) {
                 throw config.model().scope().exception(
                     ConfigError.SYNC_APPLY_FAILED, owner.id(), "normalization changed persisted synced values");
             }
@@ -124,10 +126,10 @@ public final class RemoteConfigUpdates<T> {
         }
     }
 
-    private ConfigRuntime.Transition<T> publish(Prepared<T> prepared) {
+    private ConfigRuntime.Transition<T> publish(RemoteUpdate<T> prepared) {
         ConfigBytes beforeHash = owner.cachedSnapshot().hash();
         ConfigRuntime.Transition<T> transition = config.runtime().publishValidatedRemote(
-            prepared.active, prepared.restartRequired ? prepared.candidate : null,
+            prepared.states.active(), prepared.restartRequired ? prepared.states.candidate() : null,
             config.pathResolver().restartPath());
 
         SyncedConfig.Snapshot updated = owner.cachedSnapshot();
@@ -137,15 +139,15 @@ public final class RemoteConfigUpdates<T> {
         return transition;
     }
 
-    private boolean restoreIfPublished(Prepared<T> prepared) {
-        if (!config.runtime().restoreIfCurrent(prepared.active, prepared.beforeSnapshot)) {
+    private boolean restoreIfPublished(RemoteUpdate<T> prepared) {
+        if (!config.runtime().restoreIfCurrent(prepared.states.active(), prepared.beforeSnapshot)) {
             return false;
         }
         owner.updateBroadcastHash(owner.cachedSnapshot().hash());
         return true;
     }
 
-    private boolean rollbackCommitted(Prepared<T> prepared) {
+    boolean rollbackCommitted(RemoteUpdate<T> prepared) {
         return config.runtime().writing(() -> {
             if (!restoreIfPublished(prepared)) {
                 return false;
@@ -156,7 +158,15 @@ public final class RemoteConfigUpdates<T> {
         });
     }
 
-    private void dispatch(ConfigRuntime.Transition<T> applied) {
+    TranslationKey restartDisconnectReason() {
+        if (owner.restartSyncPolicy != RestartSyncPolicy.DISCONNECT) {
+            return null;
+        }
+        return config.pathResolver().type() == ConfigType.WORLD
+            ? TranslationKey.RESTART_REQUIRED_WORLD : TranslationKey.RESTART_REQUIRED_SERVER;
+    }
+
+    void dispatch(ConfigRuntime.Transition<T> applied) {
         config.runtime().writingWithCallbacks(callbacks -> callbacks.enqueue(
             config.fieldListeners().enqueueSynced(
                 applied.before(),
@@ -263,16 +273,14 @@ public final class RemoteConfigUpdates<T> {
                 Object first = value.read(fieldAccess, before);
                 Object second = value.read(fieldAccess, after);
 
-                if (Objects.deepEquals(first, second)) {
-                    continue;
-                }
+                if (!Objects.deepEquals(first, second)) {
+                    if (scratch == null) {
+                        scratch = Unpooled.buffer();
+                    }
 
-                if (scratch == null) {
-                    scratch = Unpooled.buffer();
-                }
-
-                if (encodedValueChanged(value, first, second, scratch)) {
-                    return true;
+                    if (encodedValueChanged(value, first, second, scratch)) {
+                        return true;
+                    }
                 }
             }
 
@@ -281,69 +289,6 @@ public final class RemoteConfigUpdates<T> {
             if (scratch != null) {
                 scratch.release();
             }
-        }
-    }
-
-    public static final class Prepared<T> {
-
-        private final RemoteConfigUpdates<T> owner;
-        private final T before;
-        private final T candidate;
-        private final T active;
-        private final boolean restartRequired;
-        private final boolean stagesRestartFile;
-        private final ConfigRuntime.Checkpoint<T> beforeSnapshot;
-        private final RestartSyncStore store;
-        private final ConfigBytes payload;
-        private ConfigRuntime.Transition<T> applied;
-        private boolean publishedChanged;
-
-        private Prepared(
-            RemoteConfigUpdates<T> owner,
-            T before,
-            T candidate,
-            T active,
-            boolean restartRequired,
-            boolean stagesRestartFile,
-            ConfigRuntime.Checkpoint<T> beforeSnapshot,
-            RestartSyncStore store,
-            ConfigBytes payload
-        ) {
-            this.owner = owner;
-            this.before = before;
-            this.candidate = candidate;
-            this.active = active;
-            this.restartRequired = restartRequired;
-            this.stagesRestartFile = stagesRestartFile;
-            this.beforeSnapshot = beforeSnapshot;
-            this.store = store;
-            this.payload = payload;
-        }
-
-        public boolean commitDeferred(FileTransaction caches) {
-            return owner.commit(this, caches);
-        }
-
-        public void dispatch() {
-            if (publishedChanged) {
-                owner.dispatch(applied);
-            }
-        }
-
-        public boolean rollback() {
-            return owner.rollbackCommitted(this);
-        }
-
-        public boolean restartRequired() {
-            return restartRequired;
-        }
-
-        public TranslationKey disconnectReason(boolean joining) {
-            if (!joining || !restartRequired || owner.owner.restartSyncPolicy != RestartSyncPolicy.DISCONNECT) {
-                return null;
-            }
-            return owner.config.pathResolver().type() == ConfigType.WORLD
-                ? TranslationKey.RESTART_REQUIRED_WORLD : TranslationKey.RESTART_REQUIRED_SERVER;
         }
     }
 }

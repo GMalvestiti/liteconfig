@@ -89,13 +89,14 @@ class RegisteredConfigTest {
     void testFailedRegistrationReleasesItsPathClaim(@TempDir Path tempDir) {
         ConfigFileOwnership ownership = new ConfigFileOwnership();
 
+        ConfigScope scope = new ConfigScope("mod");
+
         assertThrows(
             LiteConfigException.class,
-            () -> RegisteredConfigs.create(
-                InvalidTransactionalConfig.class, new ConfigScope("mod"), tempDir, ownership));
+            () -> RegisteredConfigs.create(InvalidTransactionalConfig.class, scope, tempDir, ownership));
 
         RegisteredConfig<ValidTransactionalConfig> registration =
-            RegisteredConfigs.create(ValidTransactionalConfig.class, new ConfigScope("mod"), tempDir, ownership);
+            RegisteredConfigs.create(ValidTransactionalConfig.class, scope, tempDir, ownership);
         assertEquals(1, registration.state().published().value);
     }
 

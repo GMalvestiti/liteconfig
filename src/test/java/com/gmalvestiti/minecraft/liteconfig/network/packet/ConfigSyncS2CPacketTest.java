@@ -103,9 +103,8 @@ class ConfigSyncS2CPacketTest {
 
         assertNotSame(configs, packet.configs());
         assertEquals(Set.of("example.rules"), packet.configs().keySet());
-        assertThrows(
-            UnsupportedOperationException.class,
-            () -> packet.configs().clear());
+        Map<String, ConfigBytes> published = packet.configs();
+        assertThrows(UnsupportedOperationException.class, published::clear);
     }
 
     @Test
@@ -125,12 +124,12 @@ class ConfigSyncS2CPacketTest {
 
     @Test
     void testRejectsHashesThatAreNotSha256Sized() {
+        UUID serverId = UUID.randomUUID();
+        Map<String, ConfigBytes> hashes = Map.of("example.rules", ConfigBytes.of(new byte[31]));
+
         assertThrows(
             IllegalArgumentException.class,
-            () -> new ConfigSyncHandshakeS2CPacket(
-                true,
-                UUID.randomUUID(),
-                Map.of("example.rules", ConfigBytes.of(new byte[31]))));
+            () -> new ConfigSyncHandshakeS2CPacket(true, serverId, hashes));
     }
 
     @Test

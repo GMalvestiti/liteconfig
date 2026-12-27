@@ -15,7 +15,7 @@ public final class ConfigObjectFactory {
             Constructor<?> constructor = type.getDeclaredConstructor();
             constructor.trySetAccessible();
             return constructor;
-        } catch (NoSuchMethodException ex) {
+        } catch (NoSuchMethodException _) {
             return null;
         }
         }

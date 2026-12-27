@@ -216,7 +216,8 @@ class ConfigExceptionHandlerTest {
         assertThrows(NullPointerException.class, () -> handler.onRead(String.class, null));
         assertThrows(NullPointerException.class, () -> handler.onWrite(null));
         assertThrows(NullPointerException.class, () -> handler.onUpdate(null));
-        assertThrows(NullPointerException.class, () -> handler.reject(null, unsupported()));
+        LiteConfigException unsupported = unsupported();
+        assertThrows(NullPointerException.class, () -> handler.reject(null, unsupported));
         assertThrows(NullPointerException.class, () -> handler.reject(ConfigOperation.READ, null));
 
         verifyNoInteractions(scope);
@@ -227,9 +228,10 @@ class ConfigExceptionHandlerTest {
         ConfigExceptionHandler writeStrict =
             handler(FailurePolicy.FALLBACK, FailurePolicy.STRICT, FailurePolicy.FALLBACK);
 
+        LiteConfigException unsupported = unsupported();
         assertEquals(
             ConfigError.HANDLE_OPERATION_UNSUPPORTED,
-            assertThrows(LiteConfigException.class, () -> writeStrict.reject(ConfigOperation.SAVE, unsupported())).error()
+            assertThrows(LiteConfigException.class, () -> writeStrict.reject(ConfigOperation.SAVE, unsupported)).error()
         );
 
         assertTrue(writeStrict.reject(ConfigOperation.LOAD, unsupported()).degraded());
@@ -243,8 +245,10 @@ class ConfigExceptionHandlerTest {
         ConfigExceptionHandler handler =
             handler(FailurePolicy.FALLBACK, FailurePolicy.FALLBACK, FailurePolicy.FALLBACK);
 
-        LiteConfigException failure = assertThrows(LiteConfigException.class, () -> handler.reject(
-            ConfigOperation.UPDATE, FACTORY.exception(ConfigError.VALIDATOR_FAILED, "buggy", "boom")));
+        LiteConfigException defect = FACTORY.exception(ConfigError.VALIDATOR_FAILED, "buggy", "boom");
+
+        LiteConfigException failure = assertThrows(LiteConfigException.class,
+            () -> handler.reject(ConfigOperation.UPDATE, defect));
 
         assertEquals(ConfigError.VALIDATOR_FAILED, failure.error());
         verify(scope).logError(any(), any(LiteConfigException.class));

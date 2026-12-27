@@ -112,8 +112,10 @@ class ConfigStateTest {
     void testRejectsClonersThatAliasCanonicalState() {
         TestFixtures.SimpleConfig initial = new TestFixtures.SimpleConfig();
 
+        ConfigScope scope = new ConfigScope("mod");
+
         LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> new ConfigState<>(source -> source, new ConfigScope("mod"), initial));
+            () -> new ConfigState<>(source -> source, scope, initial));
 
         assertEquals(ConfigError.INVALID_STATE_COPY, failure.error());
     }

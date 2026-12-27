@@ -131,7 +131,7 @@ public final class ConfigFieldListeners<T> {
     private static MethodHandle bind(Method method, Field field, ConfigScope scope) {
         try {
             return MethodHandles.lookup().unreflect(method).asType(LISTENER_TYPE);
-        } catch (IllegalAccessException | RuntimeException failure) {
+        } catch (IllegalAccessException | RuntimeException _) {
             throw invalid(field, scope, "the method is not accessible");
         }
     }

@@ -16,11 +16,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 public abstract class CommonServerPlatform implements Executor {
 
-    private static volatile CommonServerPlatform CURRENT;
+    private static final AtomicReference<CommonServerPlatform> CURRENT = new AtomicReference<>();
 
     private final MinecraftServer server;
     private volatile boolean ready;
@@ -32,12 +33,12 @@ public abstract class CommonServerPlatform implements Executor {
 
     public static synchronized void starting(CommonServerPlatform platform) {
         Objects.requireNonNull(platform, "platform").ready = false;
-        CURRENT = platform;
+        CURRENT.set(platform);
         ConfigRegistry.activateWorld(platform.server.getWorldPath(LevelResource.ROOT));
     }
 
     public static synchronized void started(MinecraftServer server) {
-        CommonServerPlatform platform = CURRENT;
+        CommonServerPlatform platform = CURRENT.get();
         if (platform != null && platform.server == server) {
             bind(platform);
         }
@@ -53,35 +54,35 @@ public abstract class CommonServerPlatform implements Executor {
 
     public static synchronized void bind(CommonServerPlatform platform) {
         Objects.requireNonNull(platform, "platform").ready = true;
-        CURRENT = platform;
+        CURRENT.set(platform);
         ConfigSyncRegistry.activate();
     }
 
     public static synchronized boolean unbind(Object identity) {
-        CommonServerPlatform platform = CURRENT;
+        CommonServerPlatform platform = CURRENT.get();
         if (platform == null || platform.identity() != identity) {
             return false;
         }
         platform.ready = false;
-        CURRENT = null;
+        CURRENT.set(null);
         return true;
     }
 
     public static CommonServerPlatform current() {
-        CommonServerPlatform platform = CURRENT;
+        CommonServerPlatform platform = CURRENT.get();
         return platform != null && platform.ready ? platform : null;
     }
 
     public static void playerJoined(MinecraftServer server, ServerPlayer player) {
         CommonServerPlatform platform = currentPlatform(server);
-        if (platform != null && platform.canSend(player, ConfigSyncHandshakeS2CPacket.TYPE)) {
+        if (platform != null && platform.canSend(player, ConfigSyncHandshakeS2CPacket.PAYLOAD_TYPE)) {
             platform.sendAll(player, ServerConfigSync.beginHandshake(true));
         }
     }
 
     public static void syncRequested(MinecraftServer server, ServerPlayer player, ConfigSyncRequestC2SPacket request) {
         CommonServerPlatform platform = currentPlatform(server);
-        if (platform != null && platform.canSend(player, ConfigSyncS2CPacket.TYPE)) {
+        if (platform != null && platform.canSend(player, ConfigSyncS2CPacket.PAYLOAD_TYPE)) {
             platform.sendAll(player, ServerConfigSync.requestedPayloads(request));
         }
     }
@@ -107,11 +108,11 @@ public abstract class CommonServerPlatform implements Executor {
     }
 
     public void broadcast(Supplier<List<ConfigSyncS2CPacket>> packets) {
-        sendToRecipients(ConfigSyncS2CPacket.TYPE, packets);
+        sendToRecipients(ConfigSyncS2CPacket.PAYLOAD_TYPE, packets);
     }
 
     public void announce(Supplier<List<ConfigSyncHandshakeS2CPacket>> packets) {
-        sendToRecipients(ConfigSyncHandshakeS2CPacket.TYPE, packets);
+        sendToRecipients(ConfigSyncHandshakeS2CPacket.PAYLOAD_TYPE, packets);
     }
 
     public UUID serverId() {

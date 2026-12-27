@@ -30,8 +30,6 @@ final class JournalFormat {
 
     private JournalFormat() {}
 
-    record PendingWrite(Path marker, byte[] previous, byte[] candidate) {}
-
     static int maximumFor(Path journal) {
         return journal.getFileName().toString().endsWith(FILE_JOURNAL_SUFFIX)
             ? JournalFile.MAX_FILE_BYTES
@@ -68,7 +66,7 @@ final class JournalFormat {
                 throw new IOException("Restart cache transaction exceeds size limit");
             }
             bytes = Files.readAllBytes(file);
-        } catch (NoSuchFileException | NotDirectoryException absent) {
+        } catch (NoSuchFileException | NotDirectoryException _) {
             return null;
         }
 
@@ -90,6 +88,7 @@ final class JournalFormat {
     }
 
     /** Returns the participants of a commit marker, or {@code null} when the marker does not exist. */
+    @SuppressWarnings("java:S1168")
     static List<Path> readParticipants(Path marker) throws IOException {
         byte[] bytes;
         try {
@@ -97,7 +96,7 @@ final class JournalFormat {
                 throw new IOException("Restart cache commit marker exceeds size limit");
             }
             bytes = Files.readAllBytes(marker);
-        } catch (NoSuchFileException | NotDirectoryException absent) {
+        } catch (NoSuchFileException | NotDirectoryException _) {
             return null;
         }
 
@@ -125,6 +124,7 @@ final class JournalFormat {
         return readParticipants(marker) != null;
     }
 
+    @SuppressWarnings("java:S1181")
     static void atomicWrite(Path target, byte[] bytes) throws IOException {
         Files.createDirectories(target.getParent());
         Path temporary = target.resolveSibling(target.getFileName() + "." + UUID.randomUUID() + TEMPORARY_SUFFIX);
@@ -152,6 +152,7 @@ final class JournalFormat {
         }
     }
 
+    @SuppressWarnings("java:S1168")
     private static byte[] readBytes(DataInputStream input, int maximum) throws IOException {
         int length = input.readInt();
         if (length == -1) {

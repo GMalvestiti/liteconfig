@@ -43,6 +43,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -50,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -71,9 +73,10 @@ class ConfigSyncRegistryTest {
     void testRejectsOneSyncedTypeFromDifferentRoots(@TempDir Path tempDir) {
         create(TestFixtures.SyncedConfig.class, tempDir);
 
+        Path otherRoot = tempDir.resolve("other");
         LiteConfigException failure = assertThrows(
             LiteConfigException.class,
-            () -> create(TestFixtures.SyncedConfig.class, tempDir.resolve("other"))
+            () -> create(TestFixtures.SyncedConfig.class, otherRoot)
         );
 
         assertEquals(ConfigError.CONFLICTING_SYNC_ROOT, failure.error());
@@ -86,11 +89,9 @@ class ConfigSyncRegistryTest {
             .label("mod")
             .create();
 
-        assertThrows(
-            LiteConfigException.class,
-            () -> TestFixtures.handle(TestFixtures.SyncedConfig.class, conflictingRoot)
-                .label("mod")
-                .create());
+        var conflicting = TestFixtures.handle(TestFixtures.SyncedConfig.class, conflictingRoot)
+            .label("mod");
+        assertThrows(LiteConfigException.class, conflicting::create);
 
         TestFixtures.handle(ReplacementConfig.class, conflictingRoot)
             .label("mod")
@@ -103,11 +104,9 @@ class ConfigSyncRegistryTest {
             throw new IllegalStateException("scheduler failed");
         });
 
-        assertThrows(
-            IllegalStateException.class,
-            () -> TestFixtures.handle(TestFixtures.SyncedConfig.class, tempDir)
-                .label("mod")
-                .create());
+        var failing = TestFixtures.handle(TestFixtures.SyncedConfig.class, tempDir)
+            .label("mod");
+        assertThrows(IllegalStateException.class, failing::create);
 
         assertTrue(ServerConfigSync.beginHandshake(true).isEmpty());
 
@@ -285,7 +284,7 @@ class ConfigSyncRegistryTest {
         assertTrue(NetworkThreadConfig.EVENTS.isEmpty());
         assertTrue(ServerConfigSync.beginHandshake(true).getFirst().hashes()
             .containsKey(config.model().syncId()));
-        assertEquals(List.of("encode:" + Thread.currentThread().getName()), NetworkThreadConfig.EVENTS);
+        assertEquals(List.of("encode:" + Thread.currentThread().getName()), List.copyOf(NetworkThreadConfig.EVENTS));
     }
 
     @Test
@@ -512,6 +511,20 @@ class ConfigSyncRegistryTest {
         assertEquals(9, handle.data().shared);
         assertEquals(originalFile, Files.readString(configFile));
         assertTrue(config.state().remoteActive());
+    }
+
+    @Test
+    void localOperationsResumeAfterRemoteOwnershipEnds(@TempDir Path tempDir) throws Exception {
+        RegisteredConfig<PartiallySyncedConfig> config = create(PartiallySyncedConfig.class, tempDir);
+        ConfigHandle<PartiallySyncedConfig> handle = config.access();
+        Path configFile = handle.path().orElseThrow();
+        String originalFile = Files.readString(configFile);
+        AtomicInteger mutators = new AtomicInteger();
+        AtomicInteger loads = new AtomicInteger();
+        AtomicInteger saves = new AtomicInteger();
+        handle.onLoad(ignored -> loads.incrementAndGet());
+        handle.onSave(ignored -> saves.incrementAndGet());
+        apply(config.model().syncId(), encodeWith(config, candidate -> candidate.shared = 9));
 
         ClientConfigSync.resetClientConnection();
         assertEquals(1, handle.data().shared);
@@ -873,7 +886,7 @@ class ConfigSyncRegistryTest {
     }
 
     @Test
-    void testConnectionResetDoesNotCancelQueuedPayloads(@TempDir Path tempDir) throws Exception {
+    void testConnectionResetDoesNotCancelQueuedPayloads(@TempDir Path tempDir) {
         RegisteredConfig<OtherSyncedConfig> config =
             create(OtherSyncedConfig.class, tempDir);
         ConfigBytes payload = encodeWith(config, candidate -> candidate.enabled = false);
@@ -1050,8 +1063,9 @@ class ConfigSyncRegistryTest {
         });
         RegisteredConfig<NetworkThreadConfig> first = createNetworkThreadConfig(tempDir);
 
+        Path otherRoot = tempDir.resolve("other");
         LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> createNetworkThreadConfig(tempDir.resolve("other")));
+            () -> createNetworkThreadConfig(otherRoot));
 
         assertEquals(ConfigError.CONFLICTING_SYNC_ROOT, failure.error());
         assertTrue(ConfigSyncRegistry.get(first.model().syncId()).wraps(first));
@@ -1077,14 +1091,14 @@ class ConfigSyncRegistryTest {
         assertTrue(NetworkThreadConfig.EVENTS.stream().noneMatch(event -> event.startsWith("encode:")));
         var values = ConfigSyncSchema.class.getDeclaredField("values");
         values.setAccessible(true);
-        assertNull(values.get(config.syncSchema()));
+        assertNull(((AtomicReference<?>) values.get(config.syncSchema())).get());
         NetworkThreadConfig.EVENTS.clear();
 
         bind.accept(Runnable::run);
 
         assertTrue(ConfigSyncRegistry.get(config.model().syncId()).ready());
         String encoded = "encode:" + Thread.currentThread().getName();
-        assertEquals(List.of(encoded, encoded), NetworkThreadConfig.EVENTS);
+        assertEquals(List.of(encoded, encoded), List.copyOf(NetworkThreadConfig.EVENTS));
     }
 
     @Test
@@ -1143,12 +1157,12 @@ class ConfigSyncRegistryTest {
     }
 
     @Test
-    void testBroadcastEncodingRunsOnlyAfterTheServerAcceptsRecipients(@TempDir Path tempDir) throws Exception {
+    void testBroadcastEncodingRunsOnlyAfterTheServerAcceptsRecipients(@TempDir Path tempDir) {
         RegisteredConfig<NetworkThreadConfig> config = createNetworkThreadConfig(tempDir);
         NetworkThreadConfig.EVENTS.clear();
 
         TestSyncPlatform.setBroadcastScheduler(packets -> {
-            NetworkThreadConfig.record("send");
+            NetworkThreadConfig.recordStage("send");
         });
 
         Deque<Runnable> actions = new ArrayDeque<>();
@@ -1164,7 +1178,7 @@ class ConfigSyncRegistryTest {
         drain(actions);
 
         String thread = Thread.currentThread().getName();
-        assertEquals(List.of("encode:" + thread, "send:" + thread), NetworkThreadConfig.EVENTS);
+        assertEquals(List.of("encode:" + thread, "send:" + thread), List.copyOf(NetworkThreadConfig.EVENTS));
     }
 
     @Test
@@ -1207,7 +1221,7 @@ class ConfigSyncRegistryTest {
         TestSyncPlatform.setServerMainThreadExecutor(actions::addLast);
         config.localChangeNotifier().notifyLocalChange();
 
-        assertFalse(before.hashes().equals(handshake().hashes()));
+        assertNotEquals(before.hashes(), handshake().hashes());
 
         while (!actions.isEmpty()) {
             actions.removeFirst().run();
@@ -1249,13 +1263,13 @@ class ConfigSyncRegistryTest {
     @Test
     void testOldServerCleanupPreservesNewBinding() {
         Executor previous = Runnable::run;
-        Executor current = action -> action.run();
+        Executor current = Runnable::run;
         TestSyncPlatform.setServerMainThreadExecutor(previous);
         TestSyncPlatform.setServerMainThreadExecutor(current);
 
         TestSyncPlatform.clearServerMainThreadExecutor(previous);
 
-        assertTrue(TestSyncPlatform.serverExecutor() == current);
+        assertSame(current, TestSyncPlatform.serverExecutor());
     }
 
     @Test
@@ -1286,7 +1300,7 @@ class ConfigSyncRegistryTest {
                 .registerStreamCodec(ThreadValue.class, new StreamCodec<ByteBuf, ThreadValue>() {
                     @Override
                     public ThreadValue decode(ByteBuf buffer) {
-                        NetworkThreadConfig.record("decode");
+                        NetworkThreadConfig.recordStage("decode");
                         return new ThreadValue(buffer.readInt());
                     }
 
@@ -1294,7 +1308,7 @@ class ConfigSyncRegistryTest {
                     public void encode(ByteBuf buffer, ThreadValue value) {
                         assertTrue(ConfigSyncRegistry.runtimeAvailable(), "Stream codec used before game initialization");
                         NetworkThreadConfig.BEFORE_ENCODE.run();
-                        NetworkThreadConfig.record("encode");
+                        NetworkThreadConfig.recordStage("encode");
                         buffer.writeInt(value.value());
                     }
                 });
@@ -1370,22 +1384,23 @@ class ConfigSyncRegistryTest {
         @Property(listener = "changed")
         public ThreadValue value = new ThreadValue(1);
 
-        private static void record(String stage) {
+        private static void recordStage(String stage) {
             EVENTS.add(stage + ":" + Thread.currentThread().getName());
         }
 
         @Override
         public void validate(List<Violation> violations) {
-            record("validate");
+            recordStage("validate");
         }
 
         @Override
         public void beforeSave() {
-            record("save");
+            recordStage("save");
         }
 
+        @SuppressWarnings({"java:S1144", "java:S1172"}) // invoked reflectively as a listener
         private void changed(ThreadValue before, ThreadValue after, boolean fromSync) {
-            record("listener");
+            recordStage("listener");
         }
     }
 

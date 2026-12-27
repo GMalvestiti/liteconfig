@@ -1,7 +1,5 @@
 package com.gmalvestiti.minecraft.liteconfig.internal.persistence.format;
 
-import com.gmalvestiti.minecraft.liteconfig.internal.schema.DeclaredConfig;
-import com.gmalvestiti.minecraft.liteconfig.internal.value.ConfigSerialization;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigFormat;
 import com.google.gson.JsonObject;
 

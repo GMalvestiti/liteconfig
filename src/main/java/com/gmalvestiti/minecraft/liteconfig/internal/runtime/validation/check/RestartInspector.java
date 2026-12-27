@@ -9,8 +9,6 @@ import com.gmalvestiti.minecraft.liteconfig.internal.value.ConfigSerialization;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -47,7 +45,6 @@ public final class RestartInspector {
         Object candidate,
         String prefix,
         Set<Object> ancestors,
-
         Mode mode,
         List<Violation> violations
     ) {
@@ -59,57 +56,63 @@ public final class RestartInspector {
         }
 
         boolean found = false;
-        boolean tracked = false;
+        Set<Object> trail = ancestors;
 
         try {
             for (DeclaredProperty property : fields.properties(current.getClass())) {
                 Field field = property.field();
 
                 if (property.restart()) {
-                    Object before = fieldAccess.read(field, current);
-
-                    if (mode == Mode.CARRY_OVER) {
-                        fieldAccess.write(field, candidate, before);
-                    } else if (changed(before, fieldAccess.read(field, candidate))) {
-                        if (mode == Mode.DETECT) {
-                            return true;
-                        }
-
-                        violations.add(violation(property, PropertyPath.child(prefix, property.key())));
-                        found = true;
-                    }
+                    found |= inspectValue(property, current, candidate, prefix, mode, violations);
                 } else if (fields.descendable(property)) {
-                    if (!tracked) {
-                        if (ancestors == null) {
-                            ancestors = Collections.newSetFromMap(new IdentityHashMap<>());
-                        }
-
-                        ancestors.add(current);
-                        tracked = true;
-                    }
-
-                    if (inspect(
+                    trail = IdentityTraversalPath.extend(trail, current);
+                    found |= inspect(
                         fieldAccess.read(field, current),
                         fieldAccess.read(field, candidate),
                         PropertyPath.child(prefix, property.key()),
-                        ancestors,
+                        trail,
                         mode,
-                        violations)) {
-                        if (mode == Mode.DETECT) {
-                            return true;
-                        }
+                        violations);
+                }
 
-                        found = true;
-                    }
+                if (found && mode == Mode.DETECT) {
+                    return true;
                 }
             }
         } finally {
-            if (tracked) {
-                ancestors.remove(current);
+            if (trail != null) {
+                trail.remove(current);
             }
         }
 
         return found;
+    }
+
+    private boolean inspectValue(
+        DeclaredProperty property,
+        Object current,
+        Object candidate,
+        String prefix,
+        Mode mode,
+        List<Violation> violations
+    ) {
+        Field field = property.field();
+        Object before = fieldAccess.read(field, current);
+
+        if (mode == Mode.CARRY_OVER) {
+            fieldAccess.write(field, candidate, before);
+            return false;
+        }
+
+        if (!changed(before, fieldAccess.read(field, candidate))) {
+            return false;
+        }
+
+        if (mode == Mode.COLLECT) {
+            violations.add(violation(property, PropertyPath.child(prefix, property.key())));
+        }
+
+        return true;
     }
 
     private static boolean changed(Object before, Object after) {

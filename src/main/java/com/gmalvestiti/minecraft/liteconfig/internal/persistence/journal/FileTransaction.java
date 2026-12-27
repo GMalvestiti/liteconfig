@@ -3,7 +3,6 @@ package com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
-import com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal.JournalFormat.PendingWrite;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -163,11 +162,12 @@ public final class FileTransaction {
         return envelope != null && envelope.marker().equals(marker) ? envelope : null;
     }
 
+    @SuppressWarnings("java:S1168")
     static byte[] read(JournalFile store) {
         try {
             PendingWrite envelope = JournalFormat.readPendingWrite(store.stagedPath(), store.maximumBytes());
             return envelope == null ? readPlain(store) : resolve(store, envelope);
-        } catch (NoSuchFileException | NotDirectoryException absent) {
+        } catch (NoSuchFileException | NotDirectoryException _) {
             return null;
         } catch (IOException failure) {
             throw store.scope().exception(ConfigError.IO_LOAD_FAILURE, failure, store.path());
@@ -195,6 +195,7 @@ public final class FileTransaction {
         }
     }
 
+    @SuppressWarnings("java:S1168")
     private static byte[] readPlain(JournalFile store) throws IOException {
         Path path = store.path();
         try {
@@ -205,7 +206,7 @@ public final class FileTransaction {
                     store.label() + " exceeds size limit");
             }
             return Files.readAllBytes(path);
-        } catch (NoSuchFileException | NotDirectoryException absent) {
+        } catch (NoSuchFileException | NotDirectoryException _) {
             return null;
         }
     }

@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class WorldConfigRegistryTest {
 
     @Test
-    void restartSelectionsAreIsolatedAndAppliedAtEachWorldLoad(@TempDir Path directory) throws Exception {
+    void restartSelectionsAreIsolatedAndAppliedAtEachWorldLoad(@TempDir Path directory) {
         Path first = directory.resolve("first");
         Path second = directory.resolve("second");
         try (ConfigHandle<RestartWorld> handle = TestFixtures.handle(RestartWorld.class, directory.resolve("config"))
@@ -75,6 +75,7 @@ class WorldConfigRegistryTest {
     }
 
     @Config(name = "world", path = "rules", type = ConfigType.WORLD)
+    @SuppressWarnings({"java:S1144", "java:S1172"})
     static class WorldConfig {
         static final AtomicReference<Object> operationMonitor = new AtomicReference<>();
         static final AtomicBoolean fieldListenerHeldMonitor = new AtomicBoolean();
@@ -254,8 +255,9 @@ class WorldConfigRegistryTest {
     void testDefectiveWorldLoadPropagatesAndRestoresUntouchedValidatedDefaults(@TempDir Path directory) {
         RegisteredConfig<BrokenWorldHook> registration =
             register(BrokenWorldHook.class, directory.resolve("installation"));
+        Path world = directory.resolve("world");
         LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> ConfigRegistry.activateWorld(directory.resolve("world")));
+            () -> ConfigRegistry.activateWorld(world));
         assertEquals(ConfigError.EXTENSION_HOOK_FAILED, failure.error());
         assertTrue(failure.defect());
         assertFalse(registration.isActive());
@@ -323,9 +325,10 @@ class WorldConfigRegistryTest {
             assertSame(loaded, assertDoesNotThrow(first::data));
             assertEquals(ConfigError.HANDLE_CLOSED,
                 assertThrows(LiteConfigException.class, first::metadata).error());
+            Path claimed = world.resolve("liteconfig");
             assertEquals(ConfigError.CONFLICTING_CONFIG_PATH,
-                assertThrows(LiteConfigException.class, () -> register(
-                    InstallationConfig.class, world.resolve("liteconfig"))).error());
+                assertThrows(LiteConfigException.class,
+                    () -> register(InstallationConfig.class, claimed)).error());
         });
         second.onLoad(loaded -> loads.add(-loaded.value));
 

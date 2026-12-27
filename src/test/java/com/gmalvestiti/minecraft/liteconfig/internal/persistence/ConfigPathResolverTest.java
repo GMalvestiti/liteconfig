@@ -5,7 +5,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
-import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigFileOwnership;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -155,10 +154,9 @@ class ConfigPathResolverTest {
         ConfigFileOwnership ownership = new ConfigFileOwnership();
         resolver(TestFixtures.SimpleConfig.class, tempDir, TestFixtures.SCOPE, ownership).resolve();
 
-        LiteConfigException failure = assertThrows(
-            LiteConfigException.class,
-            () -> resolver(ClashingSimpleConfig.class, tempDir, TestFixtures.SCOPE, ownership).resolve()
-        );
+        ConfigPathResolver clashing = resolver(ClashingSimpleConfig.class, tempDir, TestFixtures.SCOPE, ownership);
+
+        LiteConfigException failure = assertThrows(LiteConfigException.class, clashing::resolve);
 
         assertEquals(ConfigError.CONFLICTING_CONFIG_PATH, failure.error());
     }
@@ -185,10 +183,10 @@ class ConfigPathResolverTest {
 
         resolver.close();
         resolver.close();
+        Path claimed = tempDir.resolve("simple.json5");
         assertThrows(
             LiteConfigException.class,
-            () -> ownership.claim(ClashingSimpleConfig.class,
-                tempDir.resolve("simple.json5"), TestFixtures.SCOPE));
+            () -> ownership.claim(ClashingSimpleConfig.class, claimed, TestFixtures.SCOPE));
 
         other.close();
         assertEquals(tempDir.resolve("simple.json5"),

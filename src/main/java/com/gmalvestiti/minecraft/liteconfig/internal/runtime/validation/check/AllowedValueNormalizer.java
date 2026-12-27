@@ -5,8 +5,6 @@ import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigFieldPlan;
 import com.gmalvestiti.minecraft.liteconfig.internal.schema.DeclaredProperty;
 import com.gmalvestiti.minecraft.liteconfig.internal.schema.reflection.ConfigFieldAccess;
 
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.Set;
 
 public final class AllowedValueNormalizer {
@@ -26,50 +24,38 @@ public final class AllowedValueNormalizer {
     }
 
     private void normalize(Object owner, Set<Object> ancestors) {
-        boolean tracked = false;
+        Set<Object> path = ancestors;
 
         try {
             for (DeclaredProperty property : fields.properties(owner.getClass())) {
-                ConfigConstraints constraints = property.constraints();
-                boolean restricted = !constraints.allowedValues().isEmpty();
-                boolean descendable = !restricted && fields.descendable(property);
+                if (!property.constraints().allowedValues().isEmpty()) {
+                    normalizeChoice(property, owner);
+                } else if (fields.descendable(property)) {
+                    Object value = fieldAccess.read(property.field(), owner);
 
-                if (!restricted && !descendable) {
-                    continue;
-                }
+                    if (value != null) {
+                        path = IdentityTraversalPath.extend(path, owner);
 
-                Object value = fieldAccess.read(property.field(), owner);
-
-                if (restricted) {
-                    if (value instanceof String text) {
-                        String normalized = constraints.normalization().apply(text, constraints.trim());
-                        if (!normalized.equals(text)) {
-                            fieldAccess.write(property.field(), owner, normalized);
+                        if (!path.contains(value)) {
+                            normalize(value, path);
                         }
                     }
-                    continue;
-                }
-
-                if (value == null) {
-                    continue;
-                }
-
-                if (!tracked) {
-                    if (ancestors == null) {
-                        ancestors = Collections.newSetFromMap(new IdentityHashMap<>());
-                    }
-
-                    ancestors.add(owner);
-                    tracked = true;
-                }
-
-                if (!ancestors.contains(value)) {
-                    normalize(value, ancestors);
                 }
             }
         } finally {
-            if (tracked) {
-                ancestors.remove(owner);
+            if (path != null) {
+                path.remove(owner);
+            }
+        }
+    }
+
+    private void normalizeChoice(DeclaredProperty property, Object owner) {
+        ConfigConstraints constraints = property.constraints();
+
+        if (fieldAccess.read(property.field(), owner) instanceof String text) {
+            String normalized = constraints.normalization().apply(text, constraints.trim());
+            if (!normalized.equals(text)) {
+                fieldAccess.write(property.field(), owner, normalized);
             }
         }
     }

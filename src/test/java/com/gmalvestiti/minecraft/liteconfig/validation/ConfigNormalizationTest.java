@@ -47,7 +47,8 @@ class ConfigNormalizationTest {
             .filter(property -> property.path().equals("database")).findFirst().orElseThrow().constraints();
         assertEquals(LOWER_CASE, database.normalization());
         assertEquals(List.of("mysql", "sqlite"), database.allowedValues());
-        assertThrows(UnsupportedOperationException.class, () -> database.allowedValues().add("other"));
+        List<String> allowed = database.allowedValues();
+        assertThrows(UnsupportedOperationException.class, () -> allowed.add("other"));
         ConfigConstraints mode = model.metadata().flatten()
             .filter(property -> property.path().equals("nested.mode")).findFirst().orElseThrow().constraints();
         assertEquals(UPPER_CASE, mode.normalization());

@@ -277,8 +277,7 @@ class RestartSyncStoreTest {
     }
 
     @Test
-    void pendingSurvivesLocalSaveUpdatesAndExplicitLoadWithoutHotActivation(@TempDir Path directory)
-        throws Exception {
+    void pendingSurvivesLocalSaveUpdatesAndExplicitLoadWithoutHotActivation(@TempDir Path directory) {
         RegisteredConfig<RestartConfig> server = create(RestartConfig.class, directory.resolve("server"));
         Path clients = directory.resolve("client");
         try (ConfigHandle<RestartConfig> handle = TestFixtures.handle(RestartConfig.class, clients)

@@ -4,7 +4,6 @@ import com.gmalvestiti.minecraft.liteconfig.api.ConfigFormat;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
 import com.gmalvestiti.minecraft.liteconfig.internal.persistence.ConfigStorage;
-import com.gmalvestiti.minecraft.liteconfig.internal.persistence.format.ConfigTextFormat;
 import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;

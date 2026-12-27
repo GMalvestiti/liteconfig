@@ -55,30 +55,34 @@ public final class RegisteredConfig<T> {
     private boolean released;
     private boolean ownedResourcesReleased;
 
-    private RegisteredConfig(
+    private record ConfigCollaborators<T>(
         ConfigModel<T> model,
         ConfigEngine<T> engine,
         ConfigGuard<T> guard,
         ConfigSyncSchema<T> syncSchema,
+        ConfigState<T> state,
+        ConfigPathResolver pathResolver
+    ) {}
+
+    private RegisteredConfig(
+        ConfigCollaborators<T> collaborators,
         ConfigEventNotifier<T> handleEvents,
         ConfigExceptionHandler exceptionHandler,
-        ConfigState<T> state,
-        ConfigPathResolver pathResolver,
         T declaredDefaults,
         ConfigFieldListeners<T> fieldListeners,
         Consumer<? super RegisteredConfig<T>> onRegistryRelease,
         Consumer<? super RegisteredConfig<T>> onSyncRelease
     ) {
-        this.model = model;
-        this.engine = engine;
-        this.guard = guard;
-        this.syncSchema = syncSchema;
+        this.model = collaborators.model();
+        this.engine = collaborators.engine();
+        this.guard = collaborators.guard();
+        this.syncSchema = collaborators.syncSchema();
         this.handleEvents = handleEvents;
         this.fieldListeners = fieldListeners;
         this.localChangeNotifier = new ConfigLocalChangeNotifier(model.scope());
         this.exceptionHandler = exceptionHandler;
-        this.state = state;
-        this.pathResolver = pathResolver;
+        this.state = collaborators.state();
+        this.pathResolver = collaborators.pathResolver();
         this.declaredDefaults = declaredDefaults;
         this.onRegistryRelease = Objects.requireNonNull(onRegistryRelease, "onRegistryRelease");
         this.onSyncRelease = Objects.requireNonNull(onSyncRelease, "onSyncRelease");
@@ -179,6 +183,7 @@ public final class RegisteredConfig<T> {
         return state.pendingAt(pathResolver.restartPath());
     }
 
+    @SuppressWarnings("java:S1181")
     void worldContext(Path worldRoot, boolean notify) {
         if (pathResolver.type() != ConfigType.WORLD) {
             return;
@@ -238,6 +243,7 @@ public final class RegisteredConfig<T> {
             RegisteredConfig::releaseOwnedResources);
     }
 
+    @SuppressWarnings("java:S1181")
     static <T> RegisteredConfig<T> create(
         Class<T> type,
         ConfigScope scope,
@@ -300,14 +306,9 @@ public final class RegisteredConfig<T> {
             ConfigEventNotifier<T> handleEvents = new ConfigEventNotifier<>(model.scope(), state.operationLock());
 
             created = new RegisteredConfig<>(
-                model,
-                engine,
-                guard,
-                syncSchema,
+                new ConfigCollaborators<>(model, engine, guard, syncSchema, state, pathResolver),
                 handleEvents,
                 exceptionHandler,
-                state,
-                pathResolver,
                 declaredDefaults,
                 fieldListeners,
                 onRegistryRelease,
@@ -368,6 +369,7 @@ public final class RegisteredConfig<T> {
         }
     }
 
+    @SuppressWarnings("java:S1181")
     private static Throwable runCleanup(Runnable cleanup, Throwable failure) {
         try {
             cleanup.run();

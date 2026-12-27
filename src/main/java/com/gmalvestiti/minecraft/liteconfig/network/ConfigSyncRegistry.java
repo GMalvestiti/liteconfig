@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -20,20 +21,21 @@ public final class ConfigSyncRegistry {
 
     private static final Map<String, SyncedConfig<?>> SYNCED = new ConcurrentHashMap<>();
     private static final Map<String, SyncedConfig<?>> LOCAL = new HashMap<>();
-    private static volatile ClientRuntime CLIENT_RUNTIME;
+    private static final AtomicReference<ClientRuntime> CLIENT_RUNTIME = new AtomicReference<>();
 
     private ConfigSyncRegistry() {}
 
     public static boolean runtimeAvailable() {
         return ServerConfigSync.serverMainThreadExecutor() != null
-            || CLIENT_RUNTIME != null;
+            || CLIENT_RUNTIME.get() != null;
     }
 
     static void bindClientRuntime(Executor executor, Consumer<SyncedConfig<?>> onActivation) {
-        CLIENT_RUNTIME = new ClientRuntime(executor, onActivation);
+        CLIENT_RUNTIME.set(new ClientRuntime(executor, onActivation));
         activate();
     }
 
+    @SuppressWarnings("java:S1452")
     static SyncedConfig<?> get(String id) {
         return SYNCED.get(id);
     }
@@ -57,6 +59,7 @@ public final class ConfigSyncRegistry {
         }
     }
 
+    @SuppressWarnings("java:S1181")
     public static void register(RegisteredConfig<?> config) {
         SyncedConfig<?> synced = admit(config);
         if (synced == null) {
@@ -98,6 +101,7 @@ public final class ConfigSyncRegistry {
         });
     }
 
+    @SuppressWarnings("java:S1181")
     private static boolean activateQuietly(SyncedConfig<?> synced) {
         try {
             activateRoot(synced);
@@ -108,6 +112,7 @@ public final class ConfigSyncRegistry {
         }
     }
 
+    @SuppressWarnings("java:S1181")
     private static void activateRoot(SyncedConfig<?> synced) {
         if (SYNCED.get(synced.id()) != synced) {
             return;
@@ -115,7 +120,7 @@ public final class ConfigSyncRegistry {
 
         try {
             synced.activate();
-            ClientRuntime clientRuntime = CLIENT_RUNTIME;
+            ClientRuntime clientRuntime = CLIENT_RUNTIME.get();
             if (clientRuntime != null) {
                 clientRuntime.onActivation().accept(synced);
             }
@@ -141,6 +146,7 @@ public final class ConfigSyncRegistry {
         return config.writing(() -> track(config));
     }
 
+    @SuppressWarnings("java:S1181")
     private static SyncedConfig<?> track(RegisteredConfig<?> config) {
         SyncedConfig<?> candidate = SyncedConfig.of(config);
 
@@ -195,7 +201,7 @@ public final class ConfigSyncRegistry {
 
     private static void runOnMainThread(Runnable task) {
         if (!executeWhileCurrent(ServerConfigSync::serverMainThreadExecutor, task)) {
-            executeOnClient(CLIENT_RUNTIME, task);
+            executeOnClient(CLIENT_RUNTIME.get(), task);
         }
     }
 
@@ -205,7 +211,7 @@ public final class ConfigSyncRegistry {
         }
 
         clientRuntime.executor().execute(() -> {
-            if (CLIENT_RUNTIME == clientRuntime) {
+            if (CLIENT_RUNTIME.get() == clientRuntime) {
                 task.run();
             }
         });

@@ -16,13 +16,13 @@ public class FabricClientEntrypoint implements ClientModInitializer {
     public void onInitializeClient() {
         ClientLifecycleEvents.CLIENT_STARTED.register(FabricClientEntrypoint::onClientStarted);
 
-        ClientPlayNetworking.registerGlobalReceiver(ConfigSyncHandshakeS2CPacket.TYPE, (payload, context) -> {
+        ClientPlayNetworking.registerGlobalReceiver(ConfigSyncHandshakeS2CPacket.PAYLOAD_TYPE, (payload, context) -> {
             if (ClientConfigSync.isCurrentConnection(context.player().connection.getConnection())) {
                 ClientConfigSync.receiveHandshake(payload);
             }
         });
 
-        ClientPlayNetworking.registerGlobalReceiver(ConfigSyncS2CPacket.TYPE, (payload, context) -> {
+        ClientPlayNetworking.registerGlobalReceiver(ConfigSyncS2CPacket.PAYLOAD_TYPE, (payload, context) -> {
             if (ClientConfigSync.isCurrentConnection(context.player().connection.getConnection())) {
                 ClientConfigSync.receivePayload(payload);
             }

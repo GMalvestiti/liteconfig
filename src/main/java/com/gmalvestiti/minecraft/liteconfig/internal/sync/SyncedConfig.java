@@ -13,6 +13,7 @@ import com.gmalvestiti.minecraft.liteconfig.registry.RegisteredConfig;
 import io.netty.buffer.ByteBuf;
 
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class SyncedConfig<T> {
 
@@ -24,7 +25,7 @@ public final class SyncedConfig<T> {
     final boolean carriesRestartValues;
     final boolean overridesOnSync;
     private final RemoteConfigUpdates<T> remoteUpdates;
-    private volatile Snapshot cachedSnapshot;
+    private final AtomicReference<Snapshot> cachedSnapshot = new AtomicReference<>();
     private T snapshotState;
     private ConfigBytes broadcastHash;
     private RestartSyncStore restartStore;
@@ -54,7 +55,7 @@ public final class SyncedConfig<T> {
     }
 
     public boolean ready() {
-        return cachedSnapshot != null;
+        return cachedSnapshot.get() != null;
     }
 
     public boolean locallyActive() {
@@ -63,7 +64,7 @@ public final class SyncedConfig<T> {
 
     public void activate() {
         config.runtime().writing(() -> {
-            if (cachedSnapshot == null) {
+            if (cachedSnapshot.get() == null) {
                 syncSchema.validate(config.declaredDefaults());
             }
             config.runtime().pendingCandidate().ifPresent(syncSchema::validate);
@@ -72,13 +73,14 @@ public final class SyncedConfig<T> {
     }
 
     private void initialize() {
-        if (cachedSnapshot != null) {
+        if (cachedSnapshot.get() != null) {
             return;
         }
 
         snapshotState = config.runtime().publishedSnapshot();
-        cachedSnapshot = snapshot(snapshotState);
-        broadcastHash = cachedSnapshot.hash();
+        Snapshot initial = snapshot(snapshotState);
+        cachedSnapshot.set(initial);
+        broadcastHash = initial.hash();
     }
 
     private Snapshot snapshot(T state) {
@@ -92,11 +94,11 @@ public final class SyncedConfig<T> {
             T state = config.runtime().publishedSnapshot();
 
             if (snapshotState != state) {
-                cachedSnapshot = snapshot(state);
+                cachedSnapshot.set(snapshot(state));
                 snapshotState = state;
             }
 
-            return cachedSnapshot;
+            return cachedSnapshot.get();
         });
     }
 
@@ -122,7 +124,7 @@ public final class SyncedConfig<T> {
             && persisted.digest(SHA_256).equals(expectedHash) ? persisted : null;
     }
 
-    public RemoteConfigUpdates.Prepared<T> prepare(ConfigBytes payload) {
+    public RemoteUpdate<T> prepare(ConfigBytes payload) {
         return remoteUpdates.prepare(payload);
     }
 

@@ -39,7 +39,8 @@ class OperationResultTest {
         mutable.clear();
 
         assertEquals(1, rejected.violations().size(), "the result must not alias the caller's list");
-        assertThrows(UnsupportedOperationException.class, () -> rejected.violations().clear());
+        List<Violation> violations = rejected.violations();
+        assertThrows(UnsupportedOperationException.class, violations::clear);
     }
 
     @Test

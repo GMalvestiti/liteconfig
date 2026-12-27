@@ -179,9 +179,11 @@ class ConfigStorageTest {
         ConfigStorage<TestFixtures.UnserializableConfig> storage =
             createStorage(tempDir, TestFixtures.UnserializableConfig.class);
 
+        TestFixtures.UnserializableConfig unserializable = new TestFixtures.UnserializableConfig();
+
         LiteConfigException ex = assertThrows(
             LiteConfigException.class,
-            () -> storage.write(new TestFixtures.UnserializableConfig())
+            () -> storage.write(unserializable)
         );
         assertEquals(ConfigError.IO_SAVE_FAILURE, ex.error());
     }
@@ -194,9 +196,10 @@ class ConfigStorageTest {
         Files.createDirectories(configPath);
         Files.writeString(configPath.resolve("child.txt"), "x");
 
+        TestFixtures.SimpleConfig config = new TestFixtures.SimpleConfig();
         assertThrows(
             LiteConfigException.class,
-            () -> storage.write(new TestFixtures.SimpleConfig())
+            () -> storage.write(config)
         );
 
         assertTrue(Files.exists(configPath), "a failed commit must not disturb the existing target");

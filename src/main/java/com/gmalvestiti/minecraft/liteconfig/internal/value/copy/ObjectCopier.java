@@ -9,6 +9,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
 
+@SuppressWarnings("java:S3011")
 final class ObjectCopier implements Copier {
 
     private static final byte REFERENCE = 0;
@@ -133,7 +134,7 @@ final class ObjectCopier implements Copier {
         try {
             Constructor<?> constructor = type.getDeclaredConstructor();
             return constructor.trySetAccessible() ? constructor : null;
-        } catch (NoSuchMethodException ex) {
+        } catch (NoSuchMethodException _) {
             return null;
         }
     }

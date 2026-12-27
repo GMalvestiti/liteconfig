@@ -21,15 +21,15 @@ public class FabricEntrypoint implements ModInitializer {
         JournalRecovery.recoverAll(LiteConfigPaths.root(Platform.getConfigDir()));
 
         PayloadTypeRegistry.clientboundPlay().register(
-            ConfigSyncHandshakeS2CPacket.TYPE, ConfigSyncHandshakeS2CPacket.STREAM_CODEC);
+            ConfigSyncHandshakeS2CPacket.PAYLOAD_TYPE, ConfigSyncHandshakeS2CPacket.STREAM_CODEC);
 
         PayloadTypeRegistry.serverboundPlay().register(
-            ConfigSyncRequestC2SPacket.TYPE, ConfigSyncRequestC2SPacket.STREAM_CODEC);
+            ConfigSyncRequestC2SPacket.PAYLOAD_TYPE, ConfigSyncRequestC2SPacket.STREAM_CODEC);
 
         PayloadTypeRegistry.clientboundPlay().register(
-            ConfigSyncS2CPacket.TYPE, ConfigSyncS2CPacket.STREAM_CODEC);
+            ConfigSyncS2CPacket.PAYLOAD_TYPE, ConfigSyncS2CPacket.STREAM_CODEC);
 
-        ServerPlayNetworking.registerGlobalReceiver(ConfigSyncRequestC2SPacket.TYPE,
+        ServerPlayNetworking.registerGlobalReceiver(ConfigSyncRequestC2SPacket.PAYLOAD_TYPE,
             (request, context) -> CommonServerPlatform.syncRequested(context.server(), context.player(), request));
 
         ServerLifecycleEvents.SERVER_STARTING.register(

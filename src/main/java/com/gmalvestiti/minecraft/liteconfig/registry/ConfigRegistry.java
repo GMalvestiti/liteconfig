@@ -15,13 +15,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class ConfigRegistry {
 
     private static final Map<RegistrationKey, RegistrationSlot> REGISTRATIONS = new HashMap<>();
     private static final ConfigFileOwnership OWNERSHIP = new ConfigFileOwnership();
     private static final Object REGISTRY_LOCK = new Object();
-    private static volatile Path activeWorldRoot;
+    private static final AtomicReference<Path> ACTIVE_WORLD_ROOT = new AtomicReference<>();
     private static long worldVersion;
 
     private ConfigRegistry() {}
@@ -94,6 +95,7 @@ public final class ConfigRegistry {
         }
     }
 
+    @SuppressWarnings("java:S1181")
     private static <T> RegisteredConfig<T> create(
         Class<T> type,
         ConfigScope scope,
@@ -108,7 +110,7 @@ public final class ConfigRegistry {
 
             Path worldRoot;
             do {
-                worldRoot = activeWorldRoot;
+                worldRoot = ACTIVE_WORLD_ROOT.get();
                 created.worldContext(worldRoot, false);
             } while (!completeRegistration(created, slot, worldRoot));
 
@@ -140,24 +142,27 @@ public final class ConfigRegistry {
     ) {
         synchronized (REGISTRY_LOCK) {
             registration.ensureOpen();
-            if (!Objects.equals(worldRoot, activeWorldRoot)) {
+
+            if (!Objects.equals(worldRoot, ACTIVE_WORLD_ROOT.get())) {
                 return false;
             }
+
             slot.complete(registration);
             return true;
         }
     }
 
+    @SuppressWarnings("java:S1181")
     private static void switchWorld(Path worldRoot) {
         List<RegisteredConfig<?>> liveRegistrations;
         long version;
 
         synchronized (REGISTRY_LOCK) {
-            if (Objects.equals(activeWorldRoot, worldRoot)) {
+            if (Objects.equals(ACTIVE_WORLD_ROOT.get(), worldRoot)) {
                 return;
             }
 
-            activeWorldRoot = worldRoot;
+            ACTIVE_WORLD_ROOT.set(worldRoot);
             version = ++worldVersion;
             liveRegistrations = registrations();
         }
@@ -169,7 +174,7 @@ public final class ConfigRegistry {
         } catch (RuntimeException | Error failure) {
             synchronized (REGISTRY_LOCK) {
                 if (worldVersion == version) {
-                    activeWorldRoot = null;
+                    ACTIVE_WORLD_ROOT.set(null);
                     worldVersion++;
                 }
 
@@ -208,9 +213,9 @@ public final class ConfigRegistry {
         Path worldRoot;
 
         do {
-            worldRoot = activeWorldRoot;
+            worldRoot = ACTIVE_WORLD_ROOT.get();
             registration.worldContext(worldRoot, notify);
-        } while (!Objects.equals(worldRoot, activeWorldRoot));
+        } while (!Objects.equals(worldRoot, ACTIVE_WORLD_ROOT.get()));
     }
 
     private static void unregister(RegisteredConfig<?> registration) {

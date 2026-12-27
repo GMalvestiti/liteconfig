@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 /** Resolves instance and world paths and owns a registration's active file claim until close. */
 public final class ConfigPathResolver {
 
-    private static volatile Path configDirOverride;
+    private static final AtomicReference<Path> CONFIG_DIR_OVERRIDE = new AtomicReference<>();
 
     private final Class<?> configType;
     private final ConfigScope scope;
@@ -29,8 +29,8 @@ public final class ConfigPathResolver {
     private final Path installationPath;
     private final Path pendingRestartPath;
     private final AtomicReference<Path> claimed = new AtomicReference<>();
-    private volatile Path worldDirectory;
-    private volatile Path worldPath;
+    private final AtomicReference<Path> worldDirectory = new AtomicReference<>();
+    private final AtomicReference<Path> worldPath = new AtomicReference<>();
     private volatile boolean closed;
 
     public ConfigPathResolver(
@@ -57,7 +57,7 @@ public final class ConfigPathResolver {
     }
 
     public static Path baseDirectory(Class<?> configType, ConfigScope scope) {
-        Path override = configDirOverride;
+        Path override = CONFIG_DIR_OVERRIDE.get();
         Path platform = override == null ? Platform.getConfigDir() : override;
         Config declaration = configType.getAnnotation(Config.class);
         if (declaration == null || declaration.baseDir().isBlank()) {
@@ -72,7 +72,7 @@ public final class ConfigPathResolver {
     }
 
     public static void useConfigDir(Path directory) {
-        configDirOverride = directory == null ? null : directory.toAbsolutePath().normalize();
+        CONFIG_DIR_OVERRIDE.set(directory == null ? null : directory.toAbsolutePath().normalize());
     }
 
     public Path baseDirectory() {
@@ -109,7 +109,7 @@ public final class ConfigPathResolver {
 
         return switch (type) {
             case CLIENT -> Platform.isClient();
-            case WORLD -> worldPath != null;
+            case WORLD -> worldPath.get() != null;
             case SERVER -> true;
         };
     }
@@ -120,32 +120,33 @@ public final class ConfigPathResolver {
         }
 
         if (type == ConfigType.WORLD) {
-            return worldPath;
+            return worldPath.get();
         }
 
         return isLocallyWritable() ? installationPath : null;
     }
 
+    @SuppressWarnings("java:S1181")
     public boolean bindWorld(Path worldRoot) {
         if (closed || type != ConfigType.WORLD) {
             return false;
         }
 
         Path next = worldRoot == null ? null : LiteConfigPaths.root(worldRoot.toAbsolutePath().normalize());
-        if (Objects.equals(worldDirectory, next)) {
+        if (Objects.equals(worldDirectory.get(), next)) {
             return false;
         }
 
         releaseClaim(claimed.getAndSet(null));
 
-        worldDirectory = next;
-        worldPath = next == null ? null : next.resolve(relativePath);
+        worldDirectory.set(next);
+        worldPath.set(next == null ? null : next.resolve(relativePath));
 
         try {
             resolve();
         } catch (RuntimeException | Error failure) {
-            worldDirectory = null;
-            worldPath = null;
+            worldDirectory.set(null);
+            worldPath.set(null);
             throw failure;
         }
 
@@ -155,8 +156,8 @@ public final class ConfigPathResolver {
     public void close() {
         closed = true;
         releaseClaim(claimed.getAndSet(null));
-        worldDirectory = null;
-        worldPath = null;
+        worldDirectory.set(null);
+        worldPath.set(null);
     }
 
     private void releaseClaim(Path file) {
@@ -206,7 +207,7 @@ public final class ConfigPathResolver {
     private Path toPath(String value, Supplier<LiteConfigException> onFailure) {
         try {
             return Path.of(value);
-        } catch (InvalidPathException ex) {
+        } catch (InvalidPathException _) {
             throw onFailure.get();
         }
     }

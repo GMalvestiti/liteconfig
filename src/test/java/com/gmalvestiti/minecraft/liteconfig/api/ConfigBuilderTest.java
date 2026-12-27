@@ -413,15 +413,14 @@ class ConfigBuilderTest {
     @Test
     void testRejectsMissingArgumentsAndInvalidPath() {
         assertThrows(LiteConfigException.class, () -> LiteConfig.handle(null));
-        assertThrows(
-            LiteConfigException.class,
-            () -> LiteConfig.handle(InvalidBaseConfig.class).create()
-        );
+        ConfigBuilder<InvalidBaseConfig> invalidBase = LiteConfig.handle(InvalidBaseConfig.class);
+        assertThrows(LiteConfigException.class, invalidBase::create);
         ConfigBuilder<TestFixtures.SimpleConfig> invalidLabel =
             LiteConfig.handle(TestFixtures.SimpleConfig.class).label(" ");
         assertThrows(LiteConfigException.class, invalidLabel::create);
-        assertThrows(LiteConfigException.class,
-            () -> LiteConfig.handle(TestFixtures.SimpleConfig.class).label(null).create());
+        ConfigBuilder<TestFixtures.SimpleConfig> nullLabel =
+            LiteConfig.handle(TestFixtures.SimpleConfig.class).label(null);
+        assertThrows(LiteConfigException.class, nullLabel::create);
     }
 
     @Config(name = "relative", baseDir = "custom")

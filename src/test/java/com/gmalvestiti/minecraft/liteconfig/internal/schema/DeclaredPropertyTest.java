@@ -49,7 +49,8 @@ class DeclaredPropertyTest {
         assertEquals(ListenerOwner.class, property.listener().orElseThrow().getDeclaringClass());
         assertTrue(property.listenerProblem().isEmpty());
         assertTrue(property.problems().isEmpty());
-        assertThrows(UnsupportedOperationException.class, () -> property.comment().add("changed"));
+        List<String> comment = property.comment();
+        assertThrows(UnsupportedOperationException.class, () -> comment.add("changed"));
     }
 
     @Test
@@ -70,6 +71,7 @@ class DeclaredPropertyTest {
     }
 
     static class ListenerOwner {
+        @SuppressWarnings({"java:S1144", "java:S1172"})
         private void changed(Integer previous, Integer next, boolean remote) {}
     }
 

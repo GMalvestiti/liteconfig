@@ -8,7 +8,6 @@ import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigModel;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.SyncEncodingException;
 import com.gmalvestiti.minecraft.liteconfig.internal.schema.DeclaredConfig;
-import com.gmalvestiti.minecraft.liteconfig.network.ConfigBytes;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncBuffers;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncProtocol;
 import com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncRegistry;
@@ -23,11 +22,12 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class ConfigSyncSchema<T> {
 
     private final ConfigModel<T> model;
-    private volatile List<SyncedValue> values;
+    private final AtomicReference<List<SyncedValue>> values = new AtomicReference<>();
     private long fingerprint;
 
     private ConfigSyncSchema(ConfigModel<T> model) {
@@ -35,7 +35,7 @@ public final class ConfigSyncSchema<T> {
     }
 
     private void initialize() {
-        if (values != null) {
+        if (values.get() != null) {
             return;
         }
 
@@ -43,14 +43,14 @@ public final class ConfigSyncSchema<T> {
             throw new IllegalStateException("Config sync codecs are unavailable before game initialization");
         }
 
-        List<SyncedValue> values = new ArrayList<>();
+        List<SyncedValue> resolvedValues = new ArrayList<>();
         for (ConfigProperty property : model.metadata().synced()) {
             Field[] chain = resolveFields(model.type(), property.path());
             Type type = property.declaredType();
 
             SyncValueCodecs.Resolved resolved = SyncValueCodecs.resolve(type, property, model.scope());
 
-            values.add(new SyncedValue(property.path(), chain, type, resolved.codec(), resolved.schema(), property.restart()));
+            resolvedValues.add(new SyncedValue(property.path(), chain, type, resolved.codec(), resolved.schema(), property.restart()));
         }
 
         DeclaredConfig declaration = DeclaredConfig.of(model.type());
@@ -63,7 +63,7 @@ public final class ConfigSyncSchema<T> {
             shape.append("|world-session-restart");
         }
 
-        for (SyncedValue value : values) {
+        for (SyncedValue value : resolvedValues) {
             shape.append('|').append(value.path())
                 .append(':').append(value.type().getTypeName())
                 .append(':').append(value.schema())
@@ -71,7 +71,7 @@ public final class ConfigSyncSchema<T> {
         }
 
         this.fingerprint = Hashing.sha256().hashString(shape, StandardCharsets.UTF_8).asLong();
-        this.values = List.copyOf(values);
+        this.values.set(List.copyOf(resolvedValues));
     }
 
     public static <T> ConfigSyncSchema<T> create(ConfigModel<T> model) {
@@ -111,7 +111,7 @@ public final class ConfigSyncSchema<T> {
                 buffer.writeLong(fingerprint);
             }
 
-            for (SyncedValue value : values) {
+            for (SyncedValue value : values.get()) {
                 valueBuffer.clear();
 
                 try {
@@ -154,7 +154,7 @@ public final class ConfigSyncSchema<T> {
 
     public List<SyncedValue> values() {
         initialize();
-        return values;
+        return values.get();
     }
 
     private static Field[] resolveFields(Class<?> rootType, String path) {

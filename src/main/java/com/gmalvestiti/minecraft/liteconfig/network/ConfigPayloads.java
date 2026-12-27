@@ -88,7 +88,7 @@ public final class ConfigPayloads {
 
     public static Set<String> decodeIds(ByteBuf buffer) {
         int count = ConfigSyncProtocol.readSize(buffer, ENTRIES_PER_PACKET, "request id count");
-        Set<String> ids = new LinkedHashSet<>(count);
+        Set<String> ids = LinkedHashSet.newLinkedHashSet(count);
 
         for (int index = 0; index < count; index++) {
             String id = decodeId(buffer);

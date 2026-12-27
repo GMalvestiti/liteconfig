@@ -320,7 +320,7 @@ class DefaultStateClonerTest {
         Box<Nested> box;
         AtomicInteger counter;
 
-        @SuppressWarnings("unchecked")
+        @SuppressWarnings({"unchecked", "java:S1640"})
         static Values filled() {
             Values values = new Values();
             values.text = "hello";

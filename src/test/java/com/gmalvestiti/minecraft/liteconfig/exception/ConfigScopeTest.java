@@ -1,9 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.exception;
 
-import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
-import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

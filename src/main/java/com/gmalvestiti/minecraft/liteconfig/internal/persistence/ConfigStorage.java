@@ -32,6 +32,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -48,9 +49,9 @@ public final class ConfigStorage<T> {
     private final ConfigPathResolver pathResolver;
     private final ConfigTextFormat format;
     private final ConfigScope scope;
-    private volatile CachedStore cachedStore;
-    private volatile ReadSnapshot lastRead;
-    private volatile Path crashLeftoversCleanedPath;
+    private final AtomicReference<CachedStore> cachedStore = new AtomicReference<>();
+    private final AtomicReference<ReadSnapshot> lastRead = new AtomicReference<>();
+    private final AtomicReference<Path> crashLeftoversCleanedPath = new AtomicReference<>();
 
     public ConfigStorage(Class<T> configType, ConfigPathResolver pathResolver, ConfigScope scope) {
         this.configType = Objects.requireNonNull(configType, "configType");
@@ -61,12 +62,12 @@ public final class ConfigStorage<T> {
     }
 
     private JournalFile store(Path path) {
-        CachedStore cached = this.cachedStore;
+        CachedStore cached = cachedStore.get();
         Path base = pathResolver.baseDirectory();
 
         if (cached == null || !cached.path().equals(path) || !cached.base().equals(base)) {
             cached = new CachedStore(base, path, JournalFile.forConfigFile(base, path, scope));
-            this.cachedStore = cached;
+            cachedStore.set(cached);
         }
 
         return cached.store();
@@ -86,9 +87,9 @@ public final class ConfigStorage<T> {
             path = pathResolver.restartPath();
         }
 
-        lastRead = null;
-        if (!path.equals(crashLeftoversCleanedPath)) {
-            crashLeftoversCleanedPath = path;
+        lastRead.set(null);
+        if (!path.equals(crashLeftoversCleanedPath.get())) {
+            crashLeftoversCleanedPath.set(path);
             deleteStaleTemporaryFiles(path);
         }
 
@@ -104,7 +105,7 @@ public final class ConfigStorage<T> {
             throw scope.exception(ConfigError.IO_LOAD_FAILURE, failure, path);
         }
 
-        lastRead = new ReadSnapshot(path, text);
+        lastRead.set(new ReadSnapshot(path, text));
         Path source = path;
         JsonObject tree = decode(source, () -> format.readTree(text));
         return decode(source, () -> ConfigSerialization.fromTree(ConfigMigrations.of(configType).apply(tree, scope), configType));
@@ -152,8 +153,7 @@ public final class ConfigStorage<T> {
             throw scope.exception(ConfigError.IO_SAVE_FAILURE, failure, path);
         }
 
-        ReadSnapshot snapshot = lastRead;
-        lastRead = null;
+        ReadSnapshot snapshot = lastRead.getAndSet(null);
         if (skipUnchanged && snapshot != null && snapshot.path().equals(path) && snapshot.text().equals(rendered)) {
             return;
         }
@@ -226,7 +226,7 @@ public final class ConfigStorage<T> {
 
         try {
             Files.move(path, backup, StandardCopyOption.REPLACE_EXISTING);
-        } catch (NoSuchFileException ignored) {
+        } catch (NoSuchFileException _) {
             return;
         } catch (IOException ex) {
             throw scope.exception(ConfigError.IO_SAVE_FAILURE, ex, path);
@@ -252,7 +252,7 @@ public final class ConfigStorage<T> {
                 .sorted(Comparator.comparing((Path sibling) -> sibling.getFileName().toString()).reversed())
                 .skip(MAX_BACKUPS)
                 .toList();
-        } catch (IOException | RuntimeException ignored) {
+        } catch (IOException | RuntimeException _) {
             return;
         }
 
@@ -267,7 +267,8 @@ public final class ConfigStorage<T> {
             siblings
                 .filter(sibling -> sibling.getFileName().toString().startsWith(prefix))
                 .forEach(sibling -> deleteIfStaleTemporaryFile(sibling, cutoff));
-        } catch (IOException | RuntimeException ignored) {
+        } catch (IOException | RuntimeException _) {
+            // Cleanup is best effort; a later read retries for a new path
         }
     }
 
@@ -279,7 +280,8 @@ public final class ConfigStorage<T> {
             if (attributes.isRegularFile() && attributes.lastModifiedTime().toInstant().isBefore(cutoff)) {
                 deleteQuietly(file);
             }
-        } catch (IOException ignored) {
+        } catch (IOException _) {
+            // The file vanished or is unreadable; leave it alone
         }
     }
 
@@ -303,7 +305,7 @@ public final class ConfigStorage<T> {
     private void move(Path source, Path target) throws IOException {
         try {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException ignored) {
+        } catch (AtomicMoveNotSupportedException _) {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
@@ -311,7 +313,8 @@ public final class ConfigStorage<T> {
     private void deleteQuietly(Path path) {
         try {
             Files.deleteIfExists(path);
-        } catch (IOException ignored) {
+        } catch (IOException _) {
+            // Best effort
         }
     }
 }

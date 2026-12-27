@@ -401,6 +401,7 @@ class ConfigHandleSynchronousTest {
     }
 
     @Config(name = "thread-bound", stateCloner = ThreadBoundCloner.class)
+    @SuppressWarnings({"java:S1144", "java:S1172"})
     public static class ThreadBoundConfig implements ConfigExtension {
         static Thread gameThread;
         static Runnable nestedOperation;
@@ -412,23 +413,23 @@ class ConfigHandleSynchronousTest {
 
         @Override
         public void afterLoad() {
-            record("after-load");
+            recordEvent("after-load");
             runNestedOperation();
         }
 
         @Override
         public void beforeSave() {
-            record("before-save");
+            recordEvent("before-save");
             runNestedOperation();
         }
 
         @Override
         public void validate(List<Violation> violations) {
-            record("validate");
+            recordEvent("validate");
         }
 
         private void changed(Integer before, Integer after, boolean fromSync) {
-            record("listener");
+            recordEvent("listener");
             if (listenerOperation != null) {
                 listenerOperation.run();
             }
@@ -440,7 +441,7 @@ class ConfigHandleSynchronousTest {
             }
         }
 
-        private static void record(String event) {
+        private static void recordEvent(String event) {
             assertSame(gameThread, Thread.currentThread());
             events.add(event);
         }
@@ -449,7 +450,7 @@ class ConfigHandleSynchronousTest {
     public static class ThreadBoundCloner implements StateCloner<ThreadBoundConfig> {
         @Override
         public ThreadBoundConfig copy(ThreadBoundConfig source) {
-            ThreadBoundConfig.record("copy");
+            ThreadBoundConfig.recordEvent("copy");
             ThreadBoundConfig copy = new ThreadBoundConfig();
             copy.value = source.value;
             return copy;

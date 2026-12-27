@@ -161,6 +161,7 @@ public final class ConfigBuilder<T> {
      *         two config types resolve to one file, defaults fail validation, or a strict read or
      *         write policy refuses the build-time load or write
      */
+    @SuppressWarnings("java:S1181")
     public ConfigHandle<T> create() {
         if (label == null || label.isBlank()) {
             throw new ConfigScope(LiteConfigCommon.MOD_ID)

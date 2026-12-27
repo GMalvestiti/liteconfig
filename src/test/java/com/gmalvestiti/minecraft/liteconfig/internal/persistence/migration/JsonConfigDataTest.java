@@ -89,15 +89,18 @@ class JsonConfigDataTest {
 
     @Test
     void testRejectsValueTypesItCannotStore() {
-        assertThrows(IllegalArgumentException.class, () -> data.set("name", new Object()));
+        Object unsupported = new Object();
+
+        assertThrows(IllegalArgumentException.class, () -> data.set("name", unsupported));
     }
 
     @Test
     void testRejectsUnsupportedValuesBeforeCreatingOrReplacingParents() {
         JsonObject before = tree.deepCopy();
 
-        assertThrows(IllegalArgumentException.class, () -> data.set("missing.nested", new Object()));
-        assertThrows(IllegalArgumentException.class, () -> data.set("name.nested", new Object()));
+        Object unsupported = new Object();
+        assertThrows(IllegalArgumentException.class, () -> data.set("missing.nested", unsupported));
+        assertThrows(IllegalArgumentException.class, () -> data.set("name.nested", unsupported));
 
         assertEquals(before, tree);
     }

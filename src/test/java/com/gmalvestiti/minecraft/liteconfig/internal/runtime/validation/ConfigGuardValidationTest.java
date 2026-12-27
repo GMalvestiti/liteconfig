@@ -136,8 +136,9 @@ class ConfigGuardValidationTest {
         assertEquals(Set.of("notnull.name", "range.copies", "notnull.section.label"),
             Set.copyOf(violations.stream().map(Violation::id).toList()));
         assertEquals(0, candidate.validationCalls);
+        Violation extra = Violation.of("extra", "extra");
         assertThrows(UnsupportedOperationException.class,
-            () -> violations.add(Violation.of("extra", "extra")));
+            () -> violations.add(extra));
 
         LiteConfigException failure = assertThrows(LiteConfigException.class, () -> guard.validate(candidate));
 

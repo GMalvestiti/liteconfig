@@ -3,6 +3,8 @@ package com.gmalvestiti.minecraft.liteconfig.internal.value.copy;
 import com.gmalvestiti.minecraft.liteconfig.api.LiteConfig;
 import com.gmalvestiti.minecraft.liteconfig.registry.ConfigCodecRegistry;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 final class ClassCopier implements Copier {
 
     private static final ClassValue<ClassCopier> CACHE = new ClassValue<>() {
@@ -13,7 +15,7 @@ final class ClassCopier implements Copier {
     };
 
     private final Class<?> type;
-    private volatile Built built;
+    private final AtomicReference<Built> built = new AtomicReference<>();
 
     private ClassCopier(Class<?> type) {
         this.type = type;
@@ -27,11 +29,11 @@ final class ClassCopier implements Copier {
     public Object copy(Object source) {
         ConfigCodecRegistry codecs = LiteConfig.codecs();
         int generation = codecs.generation();
-        Built current = built;
+        Built current = built.get();
 
         if (current == null || current.generation != generation) {
             current = new Built(generation, build(codecs));
-            built = current;
+            built.set(current);
         }
 
         return current.copier.copy(source);
@@ -43,8 +45,8 @@ final class ClassCopier implements Copier {
         }
 
         if (type.isRecord()) {
-            Copier record = RecordCopier.create(type, codecs);
-            return record != null ? record : Copiers.roundTrip(type);
+            Copier recordCopier = RecordCopier.create(type, codecs);
+            return recordCopier != null ? recordCopier : Copiers.roundTrip(type);
         }
 
         return new ObjectCopier(type, codecs);

@@ -25,8 +25,9 @@ class ConfigFieldAccessTest {
     void testWrapsIllegalFieldAccess() throws Exception {
         ConfigFieldAccess access = new ConfigFieldAccess(TestFixtures.SCOPE);
         Field field = String.class.getDeclaredField("value");
-        assertThrows(RuntimeException.class, () -> access.read(field, new Object()));
-        assertThrows(RuntimeException.class, () -> access.write(field, new Object(), null));
+        Object target = new Object();
+        assertThrows(RuntimeException.class, () -> access.read(field, target));
+        assertThrows(RuntimeException.class, () -> access.write(field, target, null));
     }
 
 }

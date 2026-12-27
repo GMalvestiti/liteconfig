@@ -58,7 +58,7 @@ final class RecordCopier implements Copier {
 
             Constructor<?> constructor = type.getDeclaredConstructor(types);
             return constructor.trySetAccessible() ? new RecordCopier(type, constructor, fields, copiers) : null;
-        } catch (NoSuchFieldException | NoSuchMethodException ex) {
+        } catch (NoSuchFieldException | NoSuchMethodException _) {
             return null;
         }
     }

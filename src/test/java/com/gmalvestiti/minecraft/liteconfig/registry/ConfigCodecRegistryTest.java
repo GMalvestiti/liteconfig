@@ -152,17 +152,18 @@ class ConfigCodecRegistryTest {
 
     @Test
     void testRejectsNullCodecRegistrations() {
+        ConfigCodecRegistry codecs = LiteConfig.codecs();
         assertThrows(
             NullPointerException.class,
-            () -> LiteConfig.codecs().registerCodec((Class<RgbColor>) null, COLOR_CODEC)
+            () -> codecs.registerCodec((Class<RgbColor>) null, COLOR_CODEC)
         );
         assertThrows(
             NullPointerException.class,
-            () -> LiteConfig.codecs().registerCodec(RgbColor.class, (Codec<RgbColor>) null)
+            () -> codecs.registerCodec(RgbColor.class, (Codec<RgbColor>) null)
         );
         assertThrows(
             NullPointerException.class,
-            () -> LiteConfig.codecs().registerStreamCodec(
+            () -> codecs.registerStreamCodec(
                 RgbColor.class, (StreamCodec<ByteBuf, RgbColor>) null)
         );
     }
@@ -195,9 +196,10 @@ class ConfigCodecRegistryTest {
 
     @Test
     void testRejectsABlankNetworkCodecSchemaVersion() {
+        ConfigCodecRegistry codecs = LiteConfig.codecs();
         assertThrows(
             IllegalArgumentException.class,
-            () -> LiteConfig.codecs().registerStreamCodec(
+            () -> codecs.registerStreamCodec(
                 IntRange.class, " ", RANGE_STREAM_CODEC));
     }
 
@@ -243,13 +245,14 @@ class ConfigCodecRegistryTest {
             .registerCodec(DuplicateValue.class, codec)
             .registerStreamCodec(DuplicateValue.class, streamCodec);
 
+        ConfigCodecRegistry codecs = LiteConfig.codecs();
         assertThrows(
             IllegalStateException.class,
-            () -> LiteConfig.codecs().registerCodec(DuplicateValue.class, codec)
+            () -> codecs.registerCodec(DuplicateValue.class, codec)
         );
         assertThrows(
             IllegalStateException.class,
-            () -> LiteConfig.codecs().registerStreamCodec(DuplicateValue.class, streamCodec)
+            () -> codecs.registerStreamCodec(DuplicateValue.class, streamCodec)
         );
     }
 
@@ -257,10 +260,12 @@ class ConfigCodecRegistryTest {
     void testRejectsRegistrationAfterFieldPlanningStarts() {
         ConfigFieldPlan.of(FreezeConfig.class);
 
+        ConfigCodecRegistry codecs = LiteConfig.codecs();
+        Codec<FrozenValue> codec = frozenCodec();
         assertThrows(
             IllegalStateException.class,
-            () -> LiteConfig.codecs().registerCodec(FrozenValue.class, frozenCodec()));
-        LiteConfig.codecs().registerCodec(
+            () -> codecs.registerCodec(FrozenValue.class, codec));
+        codecs.registerCodec(
             UnplannedValue.class,
             Codec.INT.xmap(UnplannedValue::new, UnplannedValue::value));
     }
@@ -269,9 +274,11 @@ class ConfigCodecRegistryTest {
     void testRejectsRegistrationForArrayTypeArguments() {
         ConfigFieldPlan.of(NestedFreezeConfig.class);
 
+        ConfigCodecRegistry codecs = LiteConfig.codecs();
+        Codec<NestedFrozenValue> codec = frozenNestedCodec();
         assertThrows(
             IllegalStateException.class,
-            () -> LiteConfig.codecs().registerCodec(NestedFrozenValue.class, frozenNestedCodec()));
+            () -> codecs.registerCodec(NestedFrozenValue.class, codec));
     }
 
     @Test

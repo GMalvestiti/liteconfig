@@ -27,6 +27,8 @@ import java.util.Objects;
  */
 public record ConfigScope(String label, Logger logger) {
 
+    private static final String LOGGER_FORMAT = "[{}] {}";
+
     public ConfigScope {
         Objects.requireNonNull(label, "label");
         Objects.requireNonNull(logger, "logger");
@@ -106,7 +108,7 @@ public record ConfigScope(String label, Logger logger) {
      * @param message message to record; must not be {@code null}
      */
     public void logInfo(String message) {
-        logger.info("[{}] {}", label, message);
+        logger.info(LOGGER_FORMAT, label, message);
     }
 
     /**
@@ -117,7 +119,7 @@ public record ConfigScope(String label, Logger logger) {
      */
     public void logDebug(String template, Object argument) {
         if (logger.isDebugEnabled()) {
-            logger.debug("[{}] {}", label, template.formatted(argument));
+            logger.debug(LOGGER_FORMAT, label, template.formatted(argument));
         }
     }
 
@@ -127,7 +129,7 @@ public record ConfigScope(String label, Logger logger) {
      * @param message message to record; must not be {@code null}
      */
     public void logWarning(String message) {
-        logger.warn("[{}] {}", label, message);
+        logger.warn(LOGGER_FORMAT, label, message);
     }
 
     /**
@@ -137,7 +139,7 @@ public record ConfigScope(String label, Logger logger) {
      * @param throwable originating failure; may be {@code null}
      */
     public void logError(String message, Throwable throwable) {
-        logger.error("[{}] {}", label, message, throwable);
+        logger.error(LOGGER_FORMAT, label, message, throwable);
     }
 
     /**

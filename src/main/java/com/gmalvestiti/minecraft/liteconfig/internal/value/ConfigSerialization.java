@@ -11,6 +11,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 
 import java.lang.reflect.Type;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class ConfigSerialization {
 
@@ -28,7 +29,7 @@ public final class ConfigSerialization {
     };
 
 
-    private static volatile Bound bound;
+    private static final AtomicReference<Bound> BOUND = new AtomicReference<>();
 
     private ConfigSerialization() {}
 
@@ -47,7 +48,7 @@ public final class ConfigSerialization {
 
     private static Gson gson() {
         ConfigCodecRegistry codecs = LiteConfig.codecs();
-        Bound currentBound = bound;
+        Bound currentBound = BOUND.get();
 
         if (currentBound != null && currentBound.generation() == codecs.generation()) {
             return currentBound.gson();
@@ -58,7 +59,7 @@ public final class ConfigSerialization {
 
     private static synchronized Gson bind(ConfigCodecRegistry codecs) {
         int generation = codecs.generation();
-        Bound currentBound = bound;
+        Bound currentBound = BOUND.get();
 
         if (currentBound != null && currentBound.generation() == generation) {
             return currentBound.gson();
@@ -73,7 +74,7 @@ public final class ConfigSerialization {
             .serializeNulls()
             .create();
 
-        bound = new Bound(generation, gson);
+        BOUND.set(new Bound(generation, gson));
 
         return gson;
     }

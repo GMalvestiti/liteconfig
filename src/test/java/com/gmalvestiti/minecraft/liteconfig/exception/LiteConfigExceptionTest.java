@@ -1,7 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.exception;
 
 import com.gmalvestiti.minecraft.liteconfig.api.spi.Violation;
-import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -56,7 +55,8 @@ class LiteConfigExceptionTest {
         mutable.clear();
 
         assertEquals(1, ex.violations().size(), "the exception must not alias the caller's list");
-        assertThrows(UnsupportedOperationException.class, () -> ex.violations().clear());
+        List<Violation> violations = ex.violations();
+        assertThrows(UnsupportedOperationException.class, violations::clear);
     }
 
     @Test

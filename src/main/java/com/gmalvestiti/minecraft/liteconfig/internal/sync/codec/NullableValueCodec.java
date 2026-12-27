@@ -37,11 +37,8 @@ final class NullableValueCodec {
                 }
             }
         }, buffer -> {
-            if (!ByteBufCodecs.BOOL.decode(buffer)) {
-                return null;
-            }
-
-            return typed.decode(buffer);
+            boolean present = ByteBufCodecs.BOOL.decode(buffer);
+            return present ? typed.decode(buffer) : null;
         });
     }
 }

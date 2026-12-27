@@ -26,7 +26,7 @@ public record ConfigSyncHandshakeS2CPacket(
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath(LiteConfigCommon.MOD_ID, "config_sync_handshake");
 
-    public static final Type<ConfigSyncHandshakeS2CPacket> TYPE = new Type<>(ID);
+    public static final Type<ConfigSyncHandshakeS2CPacket> PAYLOAD_TYPE = new Type<>(ID);
 
     public static final StreamCodec<ByteBuf, ConfigSyncHandshakeS2CPacket> STREAM_CODEC =
         StreamCodec.of(ConfigSyncHandshakeS2CPacket::encode, ConfigSyncHandshakeS2CPacket::decode);
@@ -48,6 +48,6 @@ public record ConfigSyncHandshakeS2CPacket(
     @Override
     @SuppressWarnings("NullableProblems")
     public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+        return PAYLOAD_TYPE;
     }
 }

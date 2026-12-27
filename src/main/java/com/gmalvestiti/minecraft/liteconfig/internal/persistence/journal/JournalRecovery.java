@@ -1,7 +1,6 @@
 package com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal;
 
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
-import com.gmalvestiti.minecraft.liteconfig.internal.persistence.journal.JournalFormat.PendingWrite;
 
 import java.io.IOException;
 import java.nio.file.Files;

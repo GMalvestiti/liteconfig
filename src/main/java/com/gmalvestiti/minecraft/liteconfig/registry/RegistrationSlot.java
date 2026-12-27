@@ -4,6 +4,7 @@ import com.google.common.util.concurrent.Uninterruptibles;
 
 import java.util.concurrent.CountDownLatch;
 
+@SuppressWarnings("java:S1452")
 final class RegistrationSlot {
 
     private final CountDownLatch completion = new CountDownLatch(1);

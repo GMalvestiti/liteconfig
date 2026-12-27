@@ -45,6 +45,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -73,7 +75,7 @@ class SyncedConfigTest {
                 SnapshotLockConfig candidate = config.state().copyOfCanonical();
                 candidate.value = new SnapshotLockValue(2);
                 config.state().replace(candidate);
-                assertTrue(synced.changedSnapshot() != null);
+                assertNotNull(synced.changedSnapshot());
                 return null;
             });
             assertEquals(2, encodes.get());
@@ -278,7 +280,7 @@ class SyncedConfigTest {
         apply(SyncedConfig.of(target), payload);
         apply(SyncedConfig.of(target), payload);
 
-        assertEquals(List.of(new SyncListenerEvent(1, 6, true)), ListenerSyncedConfig.EVENTS);
+        assertEquals(List.of(new SyncListenerEvent(1, 6, true)), List.copyOf(ListenerSyncedConfig.EVENTS));
         assertEquals(1, updates[0]);
     }
 
@@ -315,7 +317,7 @@ class SyncedConfigTest {
         assertTrue(result.completed());
         assertNull(result.disconnectReason());
 
-        assertEquals(List.of(Thread.currentThread().getName()), ListenerSyncedConfig.THREADS);
+        assertEquals(List.of(Thread.currentThread().getName()), List.copyOf(ListenerSyncedConfig.THREADS));
         assertTrue(Files.readString(tempDir.resolve("target").resolve("listener-sync.json5"))
             .contains("\"shared\": 1"));
     }
@@ -338,14 +340,14 @@ class SyncedConfigTest {
         target.handleEvents().addUpdateEvent(ignored -> notifications.incrementAndGet());
 
         apply(SyncedConfig.of(target), SyncedConfig.of(source).cachedSnapshot().data());
-        assertEquals(List.of(new SyncListenerEvent(1, 7, true)), ListenerSyncedConfig.EVENTS);
+        assertEquals(List.of(new SyncListenerEvent(1, 7, true)), List.copyOf(ListenerSyncedConfig.EVENTS));
         assertEquals(1, notifications.get());
 
         ClientConfigSync.resetClientConnection();
 
         assertEquals(List.of(
             new SyncListenerEvent(1, 7, true),
-            new SyncListenerEvent(7, 1, true)), ListenerSyncedConfig.EVENTS);
+            new SyncListenerEvent(7, 1, true)), List.copyOf(ListenerSyncedConfig.EVENTS));
         assertEquals(2, notifications.get());
         assertEquals(1, target.state().published().shared);
         assertFalse(target.state().remoteActive());
@@ -454,7 +456,7 @@ class SyncedConfigTest {
         assertEquals(1, ListenerSyncedConfig.MAX_ACTIVE.get());
         assertEquals(
             List.of(new SyncListenerEvent(1, 2, false), new SyncListenerEvent(2, 3, false)),
-            ListenerSyncedConfig.EVENTS);
+            List.copyOf(ListenerSyncedConfig.EVENTS));
     }
 
     @Test
@@ -469,9 +471,11 @@ class SyncedConfigTest {
         source.state().replace(candidate);
         ConfigBytes payload = SyncedConfig.of(source).cachedSnapshot().data();
 
+        SyncedConfig<WireTypesConfig> receiver = SyncedConfig.of(target);
+
         assertThrows(
             LiteConfigException.class,
-            () -> SyncedConfig.of(target).prepare(payload));
+            () -> receiver.prepare(payload));
         assertEquals(
             TranslationKey.SYNC_FAILED,
             receive(SyncedConfig.of(target), payload).disconnectReason());
@@ -487,13 +491,13 @@ class SyncedConfigTest {
 
         PartiallySyncedConfig candidate = source.state().copyOfCanonical();
         candidate.shared = 99;
-        candidate.private_ = "server only";
+        candidate.localOnly = "server only";
         source.state().replace(candidate);
 
         apply(SyncedConfig.of(target), SyncedConfig.of(source).cachedSnapshot().data());
 
         assertEquals(99, target.state().published().shared);
-        assertEquals("local", target.state().published().private_);
+        assertEquals("local", target.state().published().localOnly);
     }
 
     @Test
@@ -516,9 +520,10 @@ class SyncedConfigTest {
         byte[] padded = new byte[encoded.length + 1];
         System.arraycopy(encoded, 0, padded, 0, encoded.length);
 
+        ConfigBytes paddedPayload = ConfigBytes.of(padded);
         assertThrows(
             LiteConfigException.class,
-            () -> synced.prepare(ConfigBytes.of(padded)));
+            () -> synced.prepare(paddedPayload));
         assertEquals(
             TranslationKey.SYNC_FAILED,
             receive(synced, ConfigBytes.of(padded)).disconnectReason());
@@ -539,7 +544,8 @@ class SyncedConfigTest {
         byte[] stale = valid.bytes().clone();
         stale[0] ^= 1;
 
-        assertThrows(LiteConfigException.class, () -> receiver.prepare(ConfigBytes.of(stale)));
+        ConfigBytes stalePayload = ConfigBytes.of(stale);
+        assertThrows(LiteConfigException.class, () -> receiver.prepare(stalePayload));
         assertEquals(TranslationKey.SYNC_FAILED, receive(receiver, ConfigBytes.of(stale)).disconnectReason());
         assertEquals(9, target.state().published().shared);
         assertEquals(1, target.state().copyOfLocal().shared);
@@ -621,7 +627,7 @@ class SyncedConfigTest {
     }
 
     @Test
-    void restartPolicyParticipatesInTheSchemaFingerprint(@TempDir Path tempDir) throws Exception {
+    void restartPolicyParticipatesInTheSchemaFingerprint(@TempDir Path tempDir) {
         RegisteredConfig<StrictRestartConfig> config = create(StrictRestartConfig.class, tempDir);
         ConfigSyncSchema<StrictRestartConfig> schema = config.syncSchema();
         StringBuilder shape = new StringBuilder(config.model().typeName()).append("|SERVER|");
@@ -635,7 +641,7 @@ class SyncedConfigTest {
         long deferred = com.google.common.hash.Hashing.sha256()
             .hashString(shape + "DEFER" + fields, java.nio.charset.StandardCharsets.UTF_8).asLong();
         assertEquals(strict, schema.fingerprint());
-        assertTrue(deferred != schema.fingerprint());
+        assertNotEquals(deferred, schema.fingerprint());
     }
 
     @Test
@@ -649,7 +655,7 @@ class SyncedConfigTest {
             .label("mod")
             .create();
 
-        client.updateAndSave(config -> config.private_ = "chosen by the player");
+        client.updateAndSave(config -> config.localOnly = "chosen by the player");
         int localShared = client.data().shared;
 
         PartiallySyncedConfig fromServer = server.state().copyOfCanonical();
@@ -681,10 +687,10 @@ class SyncedConfigTest {
             "a remote payload must preserve the local preference file: " + written);
 
         assertEquals(localShared + 7, client.data().shared);
-        assertEquals("chosen by the player", client.data().private_);
+        assertEquals("chosen by the player", client.data().localOnly);
         ClientConfigSync.resetClientConnection();
         assertEquals(localShared, client.data().shared);
-        assertEquals("chosen by the player", client.data().private_);
+        assertEquals("chosen by the player", client.data().localOnly);
     }
 
     private static void apply(SyncedConfig<?> receiver, ConfigBytes payload) {
@@ -734,10 +740,11 @@ class SyncedConfigTest {
         private static Runnable AFTER_RECORD = () -> {
         };
 
-        @Property(listener = "record")
+        @Property(listener = "recordChange")
         public int shared = 1;
 
-        private void record(Integer oldValue, Integer newValue, boolean fromSync) {
+        @SuppressWarnings("java:S1144")
+        private void recordChange(Integer oldValue, Integer newValue, boolean fromSync) {
             int active = ACTIVE.incrementAndGet();
             MAX_ACTIVE.accumulateAndGet(active, Math::max);
             try {
@@ -833,7 +840,7 @@ class SyncedConfigTest {
         @Property(sync = SyncMode.ENABLED)
         public int shared = 1;
 
-        public String private_ = "local";
+        public String localOnly = "local";
     }
 
     @Config(name = "dependent-restart", sync = SyncMode.ENABLED, overrideOnSync = false)

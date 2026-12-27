@@ -205,7 +205,8 @@ class LiteConfigTest {
 
         assertEquals(ConfigError.VALIDATION_FAILED, failure.error());
         assertEquals(List.of("nonNegative"), failure.violations().stream().map(Violation::id).toList());
-        assertThrows(UnsupportedOperationException.class, () -> failure.violations().clear());
+        List<Violation> violations = failure.violations();
+        assertThrows(UnsupportedOperationException.class, violations::clear);
     }
 
     @Test
@@ -234,12 +235,11 @@ class LiteConfigTest {
 
     @Test
     void testRejectsRootsWithoutConfigAnnotation(@TempDir Path tempDir) {
-        LiteConfigException failure = assertThrows(
-            LiteConfigException.class,
-            () -> TestFixtures.handle(UnannotatedConfig.class, tempDir)
-                .label("mod")
-                .create()
-        );
+        ConfigBuilder<UnannotatedConfig> builder =
+            TestFixtures.handle(UnannotatedConfig.class, tempDir)
+                .label("mod");
+
+        LiteConfigException failure = assertThrows(LiteConfigException.class, builder::create);
         assertEquals(ConfigError.MISSING_CONFIG_MARKER, failure.error());
     }
 
@@ -255,7 +255,7 @@ class LiteConfigTest {
         OperationResult rejected = handle.update(config -> config.value = -1);
 
         assertFalse(rejected.accepted());
-        assertEquals(List.of(new ListenerInvocation(1, 4, false)), PropertyListenerConfig.EVENTS);
+        assertEquals(List.of(new ListenerInvocation(1, 4, false)), List.copyOf(PropertyListenerConfig.EVENTS));
     }
 
     @Test
@@ -275,18 +275,17 @@ class LiteConfigTest {
                 new ListenerInvocation(4, 7, false),
                 new ListenerInvocation(7, 4, false)
             ),
-            PropertyListenerConfig.EVENTS
+            List.copyOf(PropertyListenerConfig.EVENTS)
         );
     }
 
     @Test
     void testRejectsAnInvalidFieldListenerDuringHandleConstruction(@TempDir Path tempDir) {
-        LiteConfigException failure = assertThrows(
-            LiteConfigException.class,
-            () -> TestFixtures.handle(InvalidPropertyListenerConfig.class, tempDir)
-                .label("mod")
-                .create()
-        );
+        ConfigBuilder<InvalidPropertyListenerConfig> builder =
+            TestFixtures.handle(InvalidPropertyListenerConfig.class, tempDir)
+                .label("mod");
+
+        LiteConfigException failure = assertThrows(LiteConfigException.class, builder::create);
 
         assertEquals(ConfigError.INVALID_PROPERTY_LISTENER, failure.error());
     }
@@ -319,11 +318,12 @@ class LiteConfigTest {
 
         private static final List<ListenerInvocation> EVENTS = new ArrayList<>();
 
-        @Property(listener = "record")
+        @Property(listener = "recordChange")
         @Range(min = 0)
         public int value = 1;
 
-        private void record(Integer oldValue, Integer newValue, boolean fromSync) {
+        @SuppressWarnings("java:S1144")
+        private void recordChange(Integer oldValue, Integer newValue, boolean fromSync) {
             EVENTS.add(new ListenerInvocation(oldValue, newValue, fromSync));
         }
     }
@@ -331,11 +331,11 @@ class LiteConfigTest {
     @Config(name = "invalid-property-listener")
     public static class InvalidPropertyListenerConfig {
 
-        @Property(listener = "record")
+        @Property(listener = "recordChange")
         public int value = 1;
 
-        private void record(int oldValue, int newValue, boolean fromSync) {
-        }
+        @SuppressWarnings({"java:S1144", "java:S1172"})
+        private void recordChange(int oldValue, int newValue, boolean fromSync) {}
     }
 
     public static class UnannotatedConfig {}

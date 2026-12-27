@@ -75,7 +75,7 @@ public final class SyncValueCodecs {
     private static Optional<Resolved> array(Type declaredType, Class<?> rawType) {
         Type component = declaredType instanceof GenericArrayType array
             ? array.getGenericComponentType()
-            : rawType.isArray() ? rawType.getComponentType() : null;
+            : rawType.getComponentType();
         if (component == null) {
             return Optional.empty();
         }

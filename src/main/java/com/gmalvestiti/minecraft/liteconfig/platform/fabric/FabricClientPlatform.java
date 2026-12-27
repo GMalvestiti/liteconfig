@@ -15,7 +15,7 @@ final class FabricClientPlatform extends CommonClientPlatform {
 
     @Override
     public void request(ConfigSyncRequestC2SPacket packet) {
-        if (connectionType() == ConnectionType.REMOTE && ClientPlayNetworking.canSend(ConfigSyncRequestC2SPacket.TYPE)) {
+        if (connectionType() == ConnectionType.REMOTE && ClientPlayNetworking.canSend(ConfigSyncRequestC2SPacket.PAYLOAD_TYPE)) {
             ClientPlayNetworking.send(packet);
         }
     }

@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+@SuppressWarnings("java:S1181")
 final class OperationRunner<T> {
 
     private final ConfigState<T> state;
@@ -150,17 +151,24 @@ final class OperationRunner<T> {
             throw raised;
         } finally {
             operationInProgress = false;
-            if (closed && callbackBatchesInProgress == 0) {
-                try {
-                    release();
-                } catch (RuntimeException | Error cleanupFailure) {
-                    if (failure == null) {
-                        throw cleanupFailure;
-                    }
-                    if (failure != cleanupFailure) {
-                        failure.addSuppressed(cleanupFailure);
-                    }
-                }
+            releaseIfClosed(failure);
+        }
+    }
+
+    private void releaseIfClosed(Throwable failure) {
+        if (!closed || callbackBatchesInProgress != 0) {
+            return;
+        }
+
+        try {
+            release();
+        } catch (RuntimeException | Error cleanupFailure) {
+            if (failure == null) {
+                throw cleanupFailure;
+            }
+
+            if (failure != cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
             }
         }
     }

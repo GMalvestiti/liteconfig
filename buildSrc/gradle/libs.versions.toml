@@ -1,0 +1,7 @@
+[versions]
+shadow = "9.6.1"
+mod-publish = "2.2.1"
+
+[libraries]
+shadow-plugin = { module = "com.gradleup.shadow:com.gradleup.shadow.gradle.plugin", version.ref = "shadow" }
+mod-publish-plugin = { module = "me.modmuss50.mod-publish-plugin:me.modmuss50.mod-publish-plugin.gradle.plugin", version.ref = "mod-publish" }

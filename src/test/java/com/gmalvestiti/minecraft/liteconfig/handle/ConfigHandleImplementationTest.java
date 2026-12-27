@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -331,6 +332,14 @@ class ConfigHandleImplementationTest {
         assertNull(field(subscription, "listener"));
         assertNull(field(subscription, "listeners"));
         assertSame(published, handle.data());
+    }
+
+    @Test
+    void testClosedHandleRejectsEveryOperation(@TempDir Path tempDir) {
+        ConfigHandle<TestFixtures.ConfigWithExtension> handle =
+            handle(tempDir, new ConfigScope("mod"));
+        handle.close();
+
         assertEquals(ConfigError.HANDLE_CLOSED,
             assertThrows(LiteConfigException.class, handle::metadata).error());
         assertEquals(ConfigError.HANDLE_CLOSED,
@@ -754,7 +763,8 @@ class ConfigHandleImplementationTest {
     private static Object field(Object target, String name) throws ReflectiveOperationException {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
-        return field.get(target);
+        Object value = field.get(target);
+        return value instanceof AtomicReference<?> reference ? reference.get() : value;
     }
 
     private static void assertReleased(ConfigHandle<?> handle) throws ReflectiveOperationException {

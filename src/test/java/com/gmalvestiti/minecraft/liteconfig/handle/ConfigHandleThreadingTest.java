@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(ConfigRegistryIsolation.class)
+@SuppressWarnings("java:S125")
 class ConfigHandleThreadingTest {
 
     // NeoForge's ClassLoadingGuardian forbids isolated copies of mod classes.
@@ -188,8 +189,7 @@ class ConfigHandleThreadingTest {
     }
 
     @Test
-    void readsCopiesMetadataAndPendingDoNotWaitForAnInProgressOperation(@TempDir Path directory)
-        throws Exception {
+    void readsCopiesMetadataAndPendingDoNotWaitForAnInProgressOperation(@TempDir Path directory) {
         try (ConfigHandle<ProbeConfig> handle = probe(directory)) {
             handle.update(config -> {
                 config.value = 10;
@@ -488,6 +488,7 @@ class ConfigHandleThreadingTest {
     }
 
     @Config(name = "entry-listener-probe")
+    @SuppressWarnings({"java:S1144", "java:S1172"})
     public static class ListenerProbe {
         static final AtomicReference<Object> operationMonitor = new AtomicReference<>();
         static final AtomicBoolean fieldListenerHeldMonitor = new AtomicBoolean();

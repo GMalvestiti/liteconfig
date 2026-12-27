@@ -21,7 +21,7 @@ final class RemoteSyncTransaction {
         Map<String, ConfigBytes> configs,
         boolean joining
     ) {
-        List<RemoteConfigUpdates.Prepared<?>> prepared = prepare(lookup, configs);
+        List<RemoteUpdate<?>> prepared = prepare(lookup, configs);
         if (prepared == null) {
             return ClientSyncResult.failed();
         }
@@ -34,11 +34,12 @@ final class RemoteSyncTransaction {
         return ClientSyncResult.completed(outcome.restartRequired(), outcome.disconnectReason());
     }
 
-    private static List<RemoteConfigUpdates.Prepared<?>> prepare(
+    @SuppressWarnings("java:S1168")
+    private static List<RemoteUpdate<?>> prepare(
         Function<String, SyncedConfig<?>> lookup,
         Map<String, ConfigBytes> configs
     ) {
-        List<RemoteConfigUpdates.Prepared<?>> prepared = new ArrayList<>(configs.size());
+        List<RemoteUpdate<?>> prepared = new ArrayList<>(configs.size());
         try {
             for (Map.Entry<String, ConfigBytes> config : configs.entrySet()) {
                 SyncedConfig<?> registration = lookup.apply(config.getKey());
@@ -57,14 +58,14 @@ final class RemoteSyncTransaction {
         return prepared;
     }
 
-    private static ApplyOutcome commit(List<RemoteConfigUpdates.Prepared<?>> prepared, boolean joining) {
+    private static ApplyOutcome commit(List<RemoteUpdate<?>> prepared, boolean joining) {
         boolean restartRequired = false;
         TranslationKey disconnectReason = null;
         int committed = 0;
         FileTransaction caches = new FileTransaction();
 
         try {
-            for (RemoteConfigUpdates.Prepared<?> change : prepared) {
+            for (RemoteUpdate<?> change : prepared) {
                 if (!change.commitDeferred(caches)) {
                     rollback(prepared, committed);
                     caches.abort();
@@ -88,9 +89,9 @@ final class RemoteSyncTransaction {
         }
     }
 
-    private static boolean dispatch(List<RemoteConfigUpdates.Prepared<?>> prepared) {
+    private static boolean dispatch(List<RemoteUpdate<?>> prepared) {
         try {
-            prepared.forEach(RemoteConfigUpdates.Prepared::dispatch);
+            prepared.forEach(RemoteUpdate::dispatch);
             return true;
         } catch (RuntimeException failure) {
             LiteConfigCommon.error("Failed to dispatch committed config sync transaction", failure);
@@ -98,7 +99,7 @@ final class RemoteSyncTransaction {
         }
     }
 
-    private static void rollback(List<RemoteConfigUpdates.Prepared<?>> prepared, int committed) {
+    private static void rollback(List<RemoteUpdate<?>> prepared, int committed) {
         for (int index = committed - 1; index >= 0; index--) {
             try {
                 if (!prepared.get(index).rollback()) {

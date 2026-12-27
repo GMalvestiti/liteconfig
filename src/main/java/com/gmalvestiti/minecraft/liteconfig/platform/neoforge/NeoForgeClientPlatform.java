@@ -15,7 +15,7 @@ final class NeoForgeClientPlatform extends CommonClientPlatform {
 
     @Override
     public void request(ConfigSyncRequestC2SPacket packet) {
-        if (connectionType() != ConnectionType.REMOTE || !client.getConnection().hasChannel(ConfigSyncRequestC2SPacket.TYPE)) {
+        if (connectionType() != ConnectionType.REMOTE || !client.getConnection().hasChannel(ConfigSyncRequestC2SPacket.PAYLOAD_TYPE)) {
             return;
         }
         ClientPacketDistributor.sendToServer(packet);

@@ -22,6 +22,7 @@ public final class ConfigFieldAccess {
         }
     }
 
+    @SuppressWarnings("java:S3011")
     public void write(Field field, Object target, Object value) {
         try {
             field.set(target, value);

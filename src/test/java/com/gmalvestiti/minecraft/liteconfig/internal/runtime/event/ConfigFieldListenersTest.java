@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@SuppressWarnings({"java:S1144", "java:S1172"})
 class ConfigFieldListenersTest {
 
     @Test
@@ -35,7 +36,7 @@ class ConfigFieldListenersTest {
         ErrorConfig.fail = false;
         listeners.enqueueChanged(second, state(3), false).run();
 
-        assertEquals(List.of(3), ErrorConfig.events);
+        assertEquals(List.of(3), List.copyOf(ErrorConfig.events));
     }
 
     @Test
@@ -54,7 +55,7 @@ class ConfigFieldListenersTest {
         }
 
         listeners.enqueueSynced(state(2), state(3), () -> after.add("after")).run();
-        assertEquals(List.of(3), ErrorConfig.events);
+        assertEquals(List.of(3), List.copyOf(ErrorConfig.events));
         assertEquals(List.of("after"), after);
     }
 
@@ -72,7 +73,7 @@ class ConfigFieldListenersTest {
         listeners.enqueueChanged(first, second, false).run();
         listeners.enqueueSynced(second, first, () -> DirectConfig.events.add("after")).run();
 
-        assertEquals(List.of("2:false", "1:true", "after"), DirectConfig.events);
+        assertEquals(List.of("2:false", "1:true", "after"), List.copyOf(DirectConfig.events));
     }
 
     @Test
@@ -92,7 +93,7 @@ class ConfigFieldListenersTest {
         listeners.enqueueChanged(first, second, false).run();
         listeners.enqueueSynced(first, second, () -> DirectConfig.events.add("after")).run();
 
-        assertEquals(List.of(), DirectConfig.events);
+        assertEquals(List.of(), List.copyOf(DirectConfig.events));
     }
 
     @Test
@@ -111,7 +112,7 @@ class ConfigFieldListenersTest {
         equal.values[1] = 3;
         listeners.enqueueChanged(first, equal, false).run();
 
-        assertEquals(List.of(3), ArrayConfig.events);
+        assertEquals(List.of(3), List.copyOf(ArrayConfig.events));
     }
 
     @Test
@@ -136,7 +137,7 @@ class ConfigFieldListenersTest {
 
         listeners.enqueueChanged(first, second, false).run();
 
-        assertEquals(List.of("1:2:false"), InheritedListenerOwner.events);
+        assertEquals(List.of("1:2:false"), List.copyOf(InheritedListenerOwner.events));
     }
 
     @Test
@@ -150,7 +151,7 @@ class ConfigFieldListenersTest {
         listeners.enqueueChanged(absent, present, false).run();
         listeners.enqueueChanged(present, absent, false).run();
 
-        assertEquals(List.of("null:1:false"), NestedSection.events);
+        assertEquals(List.of("null:1:false"), List.copyOf(NestedSection.events));
         assertSame(present.section, NestedSection.owner);
     }
 
@@ -165,7 +166,7 @@ class ConfigFieldListenersTest {
 
         listeners.enqueueSynced(first, second, () -> FailingListenerConfig.events.add("after")).run();
 
-        assertEquals(List.of("first:true", "second:3:true", "after"), FailingListenerConfig.events);
+        assertEquals(List.of("first:true", "second:3:true", "after"), List.copyOf(FailingListenerConfig.events));
         assertEquals(2, second.first);
         assertEquals(3, second.second);
     }
@@ -181,7 +182,7 @@ class ConfigFieldListenersTest {
         second.values.add("new");
         listeners.enqueueChanged(first, second, false).run();
 
-        assertEquals(List.of("[]:[new]:false"), GenericListenerConfig.events);
+        assertEquals(List.of("[]:[new]:false"), List.copyOf(GenericListenerConfig.events));
     }
 
     private static <T> ConfigFieldListeners<T> resolve(Class<T> type) {

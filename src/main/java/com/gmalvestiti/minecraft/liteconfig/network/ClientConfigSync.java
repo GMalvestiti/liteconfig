@@ -17,32 +17,33 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.gmalvestiti.minecraft.liteconfig.network.ConfigSyncProtocol.ENTRIES_PER_PACKET;
 
 public final class ClientConfigSync {
 
-    private static volatile CommonClientPlatform PLATFORM;
-    private static volatile ClientSyncSession SESSION;
+    private static final AtomicReference<CommonClientPlatform> PLATFORM = new AtomicReference<>();
+    private static final AtomicReference<ClientSyncSession> SESSION = new AtomicReference<>();
 
     private ClientConfigSync() {}
 
     public static void bind(CommonClientPlatform platform) {
-        PLATFORM = Objects.requireNonNull(platform, "platform");
+        PLATFORM.set(Objects.requireNonNull(platform, "platform"));
         ConfigSyncRegistry.bindClientRuntime(platform, ClientConfigSync::requestIfAdvertised);
     }
 
     public static boolean hasRemoteConnection() {
-        return isRemote(PLATFORM);
+        return isRemote(PLATFORM.get());
     }
 
     public static boolean isCurrentConnection(Object connection) {
-        CommonClientPlatform platform = PLATFORM;
+        CommonClientPlatform platform = PLATFORM.get();
         return connection != null && isRemote(platform) && platform.connectionToken() == connection;
     }
 
     public static String connectionIdentity() {
-        CommonClientPlatform platform = Objects.requireNonNull(PLATFORM, "client platform");
+        CommonClientPlatform platform = Objects.requireNonNull(PLATFORM.get(), "client platform");
         String identity = Objects.requireNonNull(platform.connectionIdentity(), "connection identity");
         ClientSyncSession session = activeSession(platform);
         return session == null ? identity : session.connectionIdentity(identity);
@@ -65,16 +66,16 @@ public final class ClientConfigSync {
     }
 
     public static void resetClientConnection() {
-        ClientSyncSession session = SESSION;
+        ClientSyncSession session = SESSION.get();
         if (session != null) {
             session.reset();
-            SESSION = null;
+            SESSION.set(null);
         }
         ConfigSyncRegistry.values().forEach(SyncedConfig::clearRemote);
     }
 
     static void requestIfAdvertised(SyncedConfig<?> synced) {
-        ClientSyncSession session = activeSession(PLATFORM);
+        ClientSyncSession session = activeSession(PLATFORM.get());
         ClientSyncSession.ManifestEntry manifest = session == null ? null : session.advertised(synced.id());
         if (manifest == null) {
             return;
@@ -92,18 +93,18 @@ public final class ClientConfigSync {
     }
 
     private static ClientSyncSession ensureSession(UUID serverId) {
-        CommonClientPlatform platform = PLATFORM;
+        CommonClientPlatform platform = PLATFORM.get();
         Object connectionToken = platform == null ? null : platform.connectionToken();
-        ClientSyncSession current = SESSION;
+        ClientSyncSession current = SESSION.get();
         if (current == null || !current.belongsTo(serverId, connectionToken)) {
             current = new ClientSyncSession(serverId, connectionToken, ConfigSyncRegistry::get);
-            SESSION = current;
+            SESSION.set(current);
         }
         return current;
     }
 
     private static ClientSyncSession activeSession(CommonClientPlatform platform) {
-        ClientSyncSession session = SESSION;
+        ClientSyncSession session = SESSION.get();
         return platform != null && session != null && session.belongsTo(null, platform.connectionToken())
             ? session
             : null;
@@ -127,14 +128,15 @@ public final class ClientConfigSync {
             ConfigBytes payload = synced.payloadMatching(entry.getValue());
             if (payload == null) {
                 requested.add(entry.getKey());
-                continue;
-            }
+            } else {
+                matchingBytes += payload.size();
 
-            matchingBytes += payload.size();
-            if (matchingBytes > ConfigSyncProtocol.MAX_TRANSACTION_BYTES) {
-                throw new IllegalArgumentException("Cached config sync exceeds transaction byte limit");
+                if (matchingBytes > ConfigSyncProtocol.MAX_TRANSACTION_BYTES) {
+                    throw new IllegalArgumentException("Cached config sync exceeds transaction byte limit");
+                }
+
+                matching.put(entry.getKey(), payload);
             }
-            matching.put(entry.getKey(), payload);
         }
 
         if (!matching.isEmpty()) {
@@ -149,7 +151,7 @@ public final class ClientConfigSync {
     }
 
     private static void request(List<String> configIds, boolean joining) {
-        CommonClientPlatform platform = PLATFORM;
+        CommonClientPlatform platform = PLATFORM.get();
         if (platform == null) {
             return;
         }
@@ -170,7 +172,7 @@ public final class ClientConfigSync {
     }
 
     private static void disconnect(TranslationKey reason) {
-        CommonClientPlatform platform = PLATFORM;
+        CommonClientPlatform platform = PLATFORM.get();
         if (reason != null && platform != null) {
             platform.disconnect(reason);
         }

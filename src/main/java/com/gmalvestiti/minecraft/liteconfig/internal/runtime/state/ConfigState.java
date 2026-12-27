@@ -7,6 +7,7 @@ import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import java.util.Objects;
 import java.util.Optional;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
@@ -36,14 +37,14 @@ import java.util.function.Supplier;
  * }</pre>
  *
  * <p>Every handle of a config shares this state. Nested mutation is rejected while mutation work
- * is running. The volatile snapshot safely publishes read-only values to readers on other threads.
+ * is running. The atomic snapshot reference safely publishes read-only values to readers on other threads.
  *
  * @param <T> config root type stored by this state
  */
 public final class ConfigState<T> {
 
     private final ConfigScope scope;
-    private volatile Snapshot<T> snapshot;
+    private final AtomicReference<Snapshot<T>> snapshot = new AtomicReference<>();
     private final Object operationLock = new Object();
     private boolean operationInProgress;
 
@@ -51,50 +52,50 @@ public final class ConfigState<T> {
         Objects.requireNonNull(cloner, "cloner");
         this.scope = Objects.requireNonNull(scope, "scope");
         Objects.requireNonNull(initial, "initial");
-        this.snapshot = new Snapshot<>(initial, StateCopies.isolated(cloner, initial, scope),
-            initial, null, null, false, cloner);
+        this.snapshot.set(new Snapshot<>(initial, StateCopies.isolated(cloner, initial, scope),
+            initial, null, null, false, cloner));
     }
 
     public T published() {
-        return snapshot.published();
+        return snapshot.get().published();
     }
 
     public T canonical() {
-        return snapshot.canonical();
+        return snapshot.get().canonical();
     }
 
     public T copyOfCanonical() {
-        Snapshot<T> current = snapshot;
+        Snapshot<T> current = snapshot.get();
         return current.copy(current.canonical(), scope);
     }
 
     public boolean remoteActive() {
-        return snapshot.remote();
+        return snapshot.get().remote();
     }
 
     public Optional<T> pending() {
-        Snapshot<T> current = snapshot;
+        Snapshot<T> current = snapshot.get();
         T pending = current.pending();
         return pending == null ? Optional.empty() : Optional.of(current.copy(pending, scope));
     }
 
     public boolean hasPending() {
-        return snapshot.pending() != null;
+        return snapshot.get().pending() != null;
     }
 
     public boolean pendingAt(Path path) {
-        Snapshot<T> current = snapshot;
+        Snapshot<T> current = snapshot.get();
         return current.pending() != null
             && (current.pendingPath() == null || current.pendingPath().equals(path));
     }
 
     public T copyOfLocal() {
-        Snapshot<T> current = snapshot;
+        Snapshot<T> current = snapshot.get();
         return current.copy(current.local(), scope);
     }
 
     public T copy(T source) {
-        return snapshot.copy(source, scope);
+        return snapshot.get().copy(source, scope);
     }
 
     public Object operationLock() {
@@ -103,7 +104,7 @@ public final class ConfigState<T> {
 
     public void release() {
         synchronized (operationLock) {
-            snapshot = new Snapshot<>(null, snapshot.published(), null, null, null, false, null);
+            snapshot.set(new Snapshot<>(null, snapshot.get().published(), null, null, null, false, null));
         }
     }
 
@@ -131,10 +132,10 @@ public final class ConfigState<T> {
     public Transition<T> replace(T nextState) {
         Objects.requireNonNull(nextState, "nextState");
 
-        Snapshot<T> current = snapshot;
+        Snapshot<T> current = snapshot.get();
         Snapshot<T> next = new Snapshot<>(nextState, current.copy(nextState, scope), nextState,
             current.pending(), current.pendingPath(), false, current.cloner());
-        snapshot = next;
+        snapshot.set(next);
 
         return new Transition<>(current.canonical(), next.canonical(), next.published());
     }
@@ -142,10 +143,10 @@ public final class ConfigState<T> {
     public Transition<T> replaceRemote(T active, T pending, Path pendingPath) {
         Objects.requireNonNull(active, "active");
 
-        Snapshot<T> current = snapshot;
+        Snapshot<T> current = snapshot.get();
         Snapshot<T> next = new Snapshot<>(active, current.copy(active, scope), current.local(),
             pending, pending == null ? null : pendingPath, true, current.cloner());
-        snapshot = next;
+        snapshot.set(next);
 
         return new Transition<>(current.canonical(), next.canonical(), next.published());
     }
@@ -153,24 +154,24 @@ public final class ConfigState<T> {
     public Transition<T> replaceLocal(T active, T pending, Path pendingPath) {
         Objects.requireNonNull(active, "active");
 
-        Snapshot<T> current = snapshot;
+        Snapshot<T> current = snapshot.get();
         Snapshot<T> next = new Snapshot<>(active, current.copy(active, scope), active,
             pending, pending == null ? null : pendingPath, false, current.cloner());
-        snapshot = next;
+        snapshot.set(next);
 
         return new Transition<>(current.canonical(), next.canonical(), next.published());
     }
 
     public Transition<T> clearRemote() {
-        return replace(snapshot.local());
+        return replace(snapshot.get().local());
     }
 
     public Saved<T> checkpoint() {
-        return new Saved<>(snapshot);
+        return new Saved<>(snapshot.get());
     }
 
     public void restore(Saved<T> saved) {
-        snapshot = saved.snapshot;
+        snapshot.set(saved.snapshot);
     }
 
     public record Transition<T>(T before, T after, T published) {}

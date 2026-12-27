@@ -4,6 +4,7 @@ import com.gmalvestiti.minecraft.liteconfig.support.TestFixtures;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigHandle;
 import com.gmalvestiti.minecraft.liteconfig.api.ConfigType;
 import com.gmalvestiti.minecraft.liteconfig.api.SyncMode;
+import com.gmalvestiti.minecraft.liteconfig.api.metadata.ConfigProperty;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Config;
 import com.gmalvestiti.minecraft.liteconfig.api.annotations.Property;
 import com.gmalvestiti.minecraft.liteconfig.internal.schema.ConfigModel;
@@ -42,15 +43,16 @@ class ConfigRootSyncModeTest {
         ConfigModel<DisabledRoot> model = ConfigModel.of(DisabledRoot.class, new ConfigScope("mod"));
 
         assertFalse(DeclaredConfig.of(DisabledRoot.class).sync());
-        assertEquals(List.of("selected"), model.metadata().synced().stream().map(property -> property.path()).toList());
+        assertEquals(List.of("selected"), model.metadata().synced().stream().map(ConfigProperty::path).toList());
         assertFalse(model.metadata().property("inherited").orElseThrow().sync());
         assertFalse(model.metadata().property("excluded.selected").orElseThrow().sync());
     }
 
     @Test
     void inheritedRootIsRejectedDuringModelCreation() {
+        ConfigScope scope = new ConfigScope("mod");
         LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> ConfigModel.of(InheritedRoot.class, new ConfigScope("mod")));
+            () -> ConfigModel.of(InheritedRoot.class, scope));
 
         assertEquals(ConfigError.INVALID_CONFIG_SYNC, failure.error());
         assertTrue(failure.error().defect());
@@ -62,8 +64,9 @@ class ConfigRootSyncModeTest {
     void inheritedRootIsRejectedBeforeCreatingStorageDirectoriesOrFiles(@TempDir Path directory) {
         Path base = directory.resolve("not-created");
 
-        LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> TestFixtures.handle(InheritedRoot.class, base).label("mod").create());
+        var builder = TestFixtures.handle(InheritedRoot.class, base).label("mod");
+
+        LiteConfigException failure = assertThrows(LiteConfigException.class, builder::create);
 
         assertEquals(ConfigError.INVALID_CONFIG_SYNC, failure.error());
         assertFalse(Files.exists(base));

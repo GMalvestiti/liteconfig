@@ -37,42 +37,40 @@ public final class ServerIdStore {
         Path file = worldRoot.resolve(LiteConfigCommon.MOD_ID).resolve(SERVER_ID_FILE);
         try {
             Files.createDirectories(file.getParent());
-            UUID id = UUID.randomUUID();
-
-            try {
-                Files.writeString(file, id.toString(), StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
-                return id;
-            } catch (FileAlreadyExistsException existing) {
-                try {
-                    return UUID.fromString(Files.readString(file, StandardCharsets.UTF_8).strip());
-                } catch (IllegalArgumentException malformed) {
-                    LiteConfigCommon.error("Failed to parse the server id; replacing the malformed value", malformed);
-                    UUID repaired = UUID.randomUUID();
-                    writeAtomically(file, repaired);
-                    return repaired;
-                }
-            }
+            return createOrRead(file);
         } catch (IOException | IllegalArgumentException failure) {
             LiteConfigCommon.error("Failed to load the server id; restart-sync caching is limited to this session", failure);
             return UUID.randomUUID();
         }
     }
 
+    private static UUID createOrRead(Path file) throws IOException {
+        UUID id = UUID.randomUUID();
+        try {
+            Files.writeString(file, id.toString(), StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+            return id;
+        } catch (FileAlreadyExistsException _) {
+            return readOrRepair(file);
+        }
+    }
+
+    private static UUID readOrRepair(Path file) throws IOException {
+        try {
+            return UUID.fromString(Files.readString(file, StandardCharsets.UTF_8).strip());
+        } catch (IllegalArgumentException malformed) {
+            LiteConfigCommon.error("Failed to parse the server id; replacing the malformed value", malformed);
+            UUID repaired = UUID.randomUUID();
+            writeAtomically(file, repaired);
+            return repaired;
+        }
+    }
+
+    @SuppressWarnings("java:S1181")
     private static void writeAtomically(Path file, UUID id) throws IOException {
         Path temporary = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".tmp");
 
         try {
-            try (FileChannel channel = FileChannel.open(
-                temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-                ByteBuffer buffer = StandardCharsets.UTF_8.encode(id.toString());
-                while (buffer.hasRemaining()) {
-                    if (channel.write(buffer) <= 0) {
-                        throw new IOException("No progress writing server id file: " + file);
-                    }
-                }
-                channel.force(true);
-            }
-
+            writeDurably(temporary, file, id);
             Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException | RuntimeException | Error failure) {
             try {
@@ -81,6 +79,21 @@ public final class ServerIdStore {
                 failure.addSuppressed(cleanupFailure);
             }
             throw failure;
+        }
+    }
+
+    private static void writeDurably(Path temporary, Path target, UUID id) throws IOException {
+        try (FileChannel channel = FileChannel.open(
+            temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+
+            ByteBuffer buffer = StandardCharsets.UTF_8.encode(id.toString());
+            while (buffer.hasRemaining()) {
+                if (channel.write(buffer) <= 0) {
+                    throw new IOException("No progress writing server id file: " + target);
+                }
+            }
+
+            channel.force(true);
         }
     }
 }

@@ -10,7 +10,6 @@ import com.gmalvestiti.minecraft.liteconfig.internal.schema.reflection.ConfigFie
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -46,54 +45,57 @@ public final class ConstraintValidator {
     }
 
     private void collect(Object owner, String prefix, Set<Object> ancestors, List<Violation> violations) {
-        boolean tracked = false;
+        Set<Object> trail = ancestors;
 
         try {
             for (DeclaredProperty property : fields.properties(owner.getClass())) {
-                ConfigConstraints constraints = property.constraints();
-                boolean descendable = fields.descendable(property);
+                Object child = checkProperty(property, owner, prefix, violations);
 
-                if (constraints.isEmpty() && !descendable) {
-                    continue;
-                }
+                if (child != null) {
+                    trail = IdentityTraversalPath.extend(trail, owner);
 
-                Object value = fieldAccess.read(property.field(), owner);
-
-                if (!constraints.isEmpty()) {
-                    PropertyRules.check(constraints, prefix, property.key(), value, requiredChoices, violations);
-                }
-
-                if (!descendable) {
-                    continue;
-                }
-
-                String path = PropertyRules.path(prefix, property.key());
-                if (value == null) {
-                    if (requiredObjects.contains(path)) {
-                        violations.add(Violation.atPath(
-                            "required." + path, path, "%s must not be null".formatted(path)));
+                    if (!trail.contains(child)) {
+                        collect(child, PropertyRules.path(prefix, property.key()), trail, violations);
                     }
-                    continue;
-                }
-
-                if (!tracked) {
-                    if (ancestors == null) {
-                        ancestors = Collections.newSetFromMap(new IdentityHashMap<>());
-                    }
-
-                    ancestors.add(owner);
-                    tracked = true;
-                }
-
-                if (!ancestors.contains(value)) {
-                    collect(value, path, ancestors, violations);
                 }
             }
         } finally {
-            if (tracked) {
-                ancestors.remove(owner);
+            if (trail != null) {
+                trail.remove(owner);
             }
         }
+    }
+
+    /** Checks one property and returns the nested object still to be checked, if any. */
+    private Object checkProperty(
+        DeclaredProperty property,
+        Object owner,
+        String prefix,
+        List<Violation> violations
+    ) {
+        ConfigConstraints constraints = property.constraints();
+        boolean descendable = fields.descendable(property);
+
+        if (constraints.isEmpty() && !descendable) {
+            return null;
+        }
+
+        Object value = fieldAccess.read(property.field(), owner);
+
+        if (!constraints.isEmpty()) {
+            PropertyRules.check(constraints, prefix, property.key(), value, requiredChoices, violations);
+        }
+
+        if (!descendable) {
+            return null;
+        }
+
+        String path = PropertyRules.path(prefix, property.key());
+        if (value == null && requiredObjects.contains(path)) {
+            violations.add(Violation.atPath("required." + path, path, "%s must not be null".formatted(path)));
+        }
+
+        return value;
     }
 
     private static Set<String> requiredObjects(ConfigMetadata metadata) {

@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.function.IntFunction;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -46,13 +48,10 @@ class ConfigSyncBuffersTest {
     @ValueSource(booleans = {false, true})
     void rejectsOversizedInitialAndExplicitCapacities(boolean direct) {
         int oversized = ConfigSyncProtocol.MAX_VALUE_BYTES + 1;
-        assertThrows(SyncEncodingException.class, () -> {
-            if (direct) {
-                ConfigSyncBuffers.VALUES.directBuffer(oversized);
-            } else {
-                ConfigSyncBuffers.VALUES.buffer(oversized);
-            }
-        });
+        IntFunction<ByteBuf> allocator = direct
+            ? ConfigSyncBuffers.VALUES::directBuffer
+            : ConfigSyncBuffers.VALUES::buffer;
+        assertThrows(SyncEncodingException.class, () -> allocator.apply(oversized));
         ByteBuf buffer = direct ? ConfigSyncBuffers.VALUES.directBuffer() : ConfigSyncBuffers.VALUES.buffer();
         try {
             int capacity = buffer.capacity();

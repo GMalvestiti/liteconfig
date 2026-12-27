@@ -43,7 +43,7 @@ class ConfigRegistryInitializationTest {
         directory = tempDir;
 
         try (ConfigHandle<ExternalFirstConfig> handle = handle(ExternalFirstConfig.class)) {
-            assertSame(handle, ExternalFirstConfig.HANDLE);
+            assertSame(ExternalFirstConfig.HANDLE, handle);
             assertEquals(9, handle.data().value);
         }
     }
@@ -118,7 +118,7 @@ class ConfigRegistryInitializationTest {
                         }
                     }
                     if (!initializingClass) {
-                        Thread.sleep(1);
+                        Thread.onSpinWait();
                     }
                 }
                 assertTrue(initializingClass);

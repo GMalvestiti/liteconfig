@@ -132,12 +132,12 @@ public record ConfigProperty(
                 return Collections.unmodifiableList(copy);
             }
             case Set<?> values -> {
-                Set<Object> copy = new LinkedHashSet<>(values.size());
+                Set<Object> copy = LinkedHashSet.newLinkedHashSet(values.size());
                 values.forEach(element -> copy.add(immutableDefault(element)));
                 return Collections.unmodifiableSet(copy);
             }
             case Map<?, ?> values -> {
-                Map<Object, Object> copy = new LinkedHashMap<>(values.size());
+                Map<Object, Object> copy = LinkedHashMap.newLinkedHashMap(values.size());
                 values.forEach((key, element) ->
                     copy.put(immutableDefault(key), immutableDefault(element)));
                 return Collections.unmodifiableMap(copy);
@@ -147,7 +147,9 @@ public record ConfigProperty(
                 values.forEach(element -> copy.add(immutableDefault(element)));
                 return Collections.unmodifiableCollection(copy);
             }
-            default -> {}
+            default -> {
+                // Not a container, so there is nothing to wrap.
+            }
         }
 
         return value;
@@ -166,7 +168,9 @@ public record ConfigProperty(
                     case List<?> list when component.isAssignableFrom(ArrayList.class) -> value = new ArrayList<>(list);
                     case Set<?> set when component.isAssignableFrom(LinkedHashSet.class) -> value = new LinkedHashSet<>(set);
                     case Map<?, ?> map when component.isAssignableFrom(LinkedHashMap.class) -> value = new LinkedHashMap<>(map);
-                    default -> {}
+                    default -> {
+                        // No mutable equivalent fits the component type; Array.set reports it.
+                    }
                 }
             }
 

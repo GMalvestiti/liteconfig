@@ -66,28 +66,11 @@ public final class LiteConfigException extends RuntimeException {
             error, "[%s] %s".formatted(label, message), message, violations, cause);
     }
 
-    /**
-     * Creates a failure whose thrown message and raw body differ.
-     *
-     * <p>Used when the message shown to the caller already carries the {@code [label]} prefix
-     * while {@link #rawMessage()} must stay unprefixed.
-     *
-     * @param error the error code; must not be {@code null}
-     * @param message the message reported by {@link #getMessage()}; may carry a scope prefix
-     * @param rawMessage the unprefixed message body; must not be {@code null}
-     * @param violations the violations that produced this failure; must not be {@code null}
-     * @param cause the originating exception; may be {@code null}
-     * @throws NullPointerException if {@code error}, {@code rawMessage}, or {@code violations}
-     *     is {@code null}
-     * @deprecated Use {@link #of(ConfigError, String, String, List, Throwable)} instead:
-     * {@code LiteConfigException.of(error, label, message, List.of(), cause)}.
-     */
-    @Deprecated
-    public LiteConfigException(
+    private LiteConfigException(
         ConfigError error, String message, String rawMessage, List<Violation> violations, Throwable cause) {
         super(message, cause);
         this.error = Objects.requireNonNull(error, "error");
-        this.rawMessage = Objects.requireNonNull(rawMessage, "rawMessage");
+        this.rawMessage = rawMessage;
         this.violations = List.copyOf(Objects.requireNonNull(violations, "violations"));
     }
 

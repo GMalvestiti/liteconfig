@@ -34,7 +34,7 @@ final class DeclaredConstraints {
         NotNull notNull = field.getAnnotation(NotNull.class);
         NotBlank notBlank = field.getAnnotation(NotBlank.class);
 
-        verify(field, range, length, pattern, allowedValues, notNull, notBlank, problems);
+        verify(field, problems);
 
         return new ConfigConstraints(
             bound(range == null ? Double.NEGATIVE_INFINITY : range.min(), Double.NEGATIVE_INFINITY),
@@ -53,76 +53,83 @@ final class DeclaredConstraints {
         );
     }
 
-    private static void verify(
-        Field field,
-        Range range,
-        Length length,
-        Pattern pattern,
-        AllowedValues allowedValues,
-        NotNull notNull,
-        NotBlank notBlank,
-        List<String> problems
-    ) {
-
+    private static void verify(Field field, List<String> problems) {
         Class<?> type = field.getType();
 
-        if (range != null) {
-            if (!numeric(type)) {
-                problems.add("@Range does not support " + type.getTypeName());
-            }
+        verifyRange(type, field.getAnnotation(Range.class), problems);
+        verifyLength(type, field.getAnnotation(Length.class), problems);
 
-            if (Double.isNaN(range.min()) || Double.isNaN(range.max())) {
-                problems.add("@Range bounds cannot be NaN");
-            }
-
-            if (range.min() > range.max()) {
-                problems.add("@Range min %s is above max %s".formatted(range.min(), range.max()));
-            }
-        }
-
-        if (length != null) {
-            if (!sized(type)) {
-                problems.add("@Length does not support " + type.getTypeName());
-            }
-
-            if (length.min() < 0) {
-                problems.add("@Length min %d is negative".formatted(length.min()));
-            }
-
-            if (length.min() > length.max()) {
-                problems.add("@Length min %d is above max %d".formatted(length.min(), length.max()));
-            }
-        }
-
-        if (pattern != null && type != String.class) {
+        if (field.isAnnotationPresent(Pattern.class) && type != String.class) {
             problems.add("@Pattern does not support " + type.getTypeName());
         }
 
-        if (allowedValues != null) {
-            if (type != String.class) {
-                problems.add("@AllowedValues does not support " + type.getTypeName());
-            }
+        verifyAllowedValues(type, field.getAnnotation(AllowedValues.class), problems);
 
-            if (allowedValues.value().length == 0) {
-                problems.add("@AllowedValues must declare at least one value");
-            }
-
-            Set<String> unique = new HashSet<>();
-            for (String value : allowedValues.value()) {
-                String normalized = allowedValues.normalize().apply(value, allowedValues.trim());
-                if (!unique.add(normalized.toLowerCase(Locale.ROOT))) {
-                    problems.add("@AllowedValues values must be distinct ignoring case after normalization");
-                    break;
-                }
-            }
-        }
-
-        if (notNull != null && type.isPrimitive()) {
+        if (field.isAnnotationPresent(NotNull.class) && type.isPrimitive()) {
             problems.add("@NotNull does not support primitive " + type.getTypeName());
         }
 
-        if (notBlank != null && type != String.class) {
+        if (field.isAnnotationPresent(NotBlank.class) && type != String.class) {
             problems.add("@NotBlank does not support " + type.getTypeName());
+        }
+    }
+
+    private static void verifyRange(Class<?> type, Range range, List<String> problems) {
+        if (range == null) {
+            return;
+        }
+
+        if (!numeric(type)) {
+            problems.add("@Range does not support " + type.getTypeName());
+        }
+
+        if (Double.isNaN(range.min()) || Double.isNaN(range.max())) {
+            problems.add("@Range bounds cannot be NaN");
+        }
+
+        if (range.min() > range.max()) {
+            problems.add("@Range min %s is above max %s".formatted(range.min(), range.max()));
+        }
+    }
+
+    private static void verifyLength(Class<?> type, Length length, List<String> problems) {
+        if (length == null) {
+            return;
+        }
+
+        if (!sized(type)) {
+            problems.add("@Length does not support " + type.getTypeName());
+        }
+
+        if (length.min() < 0) {
+            problems.add("@Length min %d is negative".formatted(length.min()));
+        }
+
+        if (length.min() > length.max()) {
+            problems.add("@Length min %d is above max %d".formatted(length.min(), length.max()));
+        }
+    }
+
+    private static void verifyAllowedValues(Class<?> type, AllowedValues allowedValues, List<String> problems) {
+        if (allowedValues == null) {
+            return;
+        }
+
+        if (type != String.class) {
+            problems.add("@AllowedValues does not support " + type.getTypeName());
+        }
+
+        if (allowedValues.value().length == 0) {
+            problems.add("@AllowedValues must declare at least one value");
+        }
+
+        Set<String> unique = new HashSet<>();
+        for (String value : allowedValues.value()) {
+            String normalized = allowedValues.normalize().apply(value, allowedValues.trim());
+            if (!unique.add(normalized.toLowerCase(Locale.ROOT))) {
+                problems.add("@AllowedValues values must be distinct ignoring case after normalization");
+                break;
+            }
         }
     }
 
@@ -152,7 +159,7 @@ final class DeclaredConstraints {
 
         try {
             return Optional.of(java.util.regex.Pattern.compile(pattern.value()));
-        } catch (PatternSyntaxException invalid) {
+        } catch (PatternSyntaxException _) {
             problems.add("@Pattern expression '%s' does not compile".formatted(pattern.value()));
             return Optional.empty();
         }

@@ -11,6 +11,7 @@ final class RegistrationFactory {
 
     private RegistrationFactory() {}
 
+    @SuppressWarnings("java:S1181")
     static <T> RegisteredConfig<T> create(
         Class<T> type,
         ConfigScope scope,

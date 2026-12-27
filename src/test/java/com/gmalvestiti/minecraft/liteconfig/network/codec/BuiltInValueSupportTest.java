@@ -38,6 +38,7 @@ import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -94,45 +95,53 @@ class BuiltInValueSupportTest {
     void rejectsArrayBoundsTruncationInvalidCharactersAndMalformedScalars() {
         ByteBuf buffer = Unpooled.buffer();
         try {
+            var intArrays = resolve(int[].class).codec();
             for (int size : new int[]{-1, 16_385}) {
                 buffer.clear();
                 ByteBufCodecs.BOOL.encode(buffer, true);
                 ByteBufCodecs.VAR_INT.encode(buffer, size);
-                assertThrows(DecoderException.class, () -> resolve(int[].class).codec().decode(buffer));
+                assertThrows(DecoderException.class, () -> intArrays.decode(buffer));
             }
             buffer.clear();
             ByteBufCodecs.BOOL.encode(buffer, true);
             ByteBufCodecs.VAR_INT.encode(buffer, 2);
             buffer.writeInt(1);
-            assertThrows(DecoderException.class, () -> resolve(int[].class).codec().decode(buffer));
+            assertThrows(DecoderException.class, () -> intArrays.decode(buffer));
             buffer.clear();
-            assertThrows(IllegalArgumentException.class,
-                () -> resolve(byte[].class).codec().encode(buffer, new byte[16_385]));
+            var byteArrays = resolve(byte[].class).codec();
+            byte[] oversized = new byte[16_385];
+            assertThrows(IllegalArgumentException.class, () -> byteArrays.encode(buffer, oversized));
             buffer.clear();
             ByteBufCodecs.VAR_INT.encode(buffer, 65_536);
-            assertThrows(DecoderException.class, () -> resolve(char.class).codec().decode(buffer));
+            var chars = resolve(char.class).codec();
+            assertThrows(DecoderException.class, () -> chars.decode(buffer));
             buffer.clear();
             ByteBufCodecs.BOOL.encode(buffer, true);
             ByteBufCodecs.STRING_UTF8.encode(buffer, "not-an-instant");
-            assertThrows(DecoderException.class, () -> resolve(Instant.class).codec().decode(buffer));
+            var instants = resolve(Instant.class).codec();
+            assertThrows(DecoderException.class, () -> instants.decode(buffer));
             buffer.clear();
-            assertThrows(RuntimeException.class, () -> resolve(BigInteger.class).codec().encode(
-                buffer, new BigInteger("9".repeat(32_768))));
+            var bigIntegers = resolve(BigInteger.class).codec();
+            BigInteger huge = new BigInteger("9".repeat(32_768));
+            assertThrows(RuntimeException.class, () -> bigIntegers.encode(buffer, huge));
         } finally {
             buffer.release();
         }
-        assertThrows(RuntimeException.class, () -> ConfigSerialization.fromTree(
-            com.google.gson.JsonParser.parseString("{\"instant\":\"invalid\"}"), Values.class));
+        var invalidTree = com.google.gson.JsonParser.parseString("{\"instant\":\"invalid\"}");
+        assertThrows(RuntimeException.class, () -> ConfigSerialization.fromTree(invalidTree, Values.class));
     }
 
     @Test
+    @SuppressWarnings("java:S3011")
     void customScalarAndArrayRegistrationsTakePrecedence() throws ReflectiveOperationException {
         Object registry = LiteConfig.codecs();
         Field registrations = registry.getClass().getDeclaredField("registrations");
         Field generation = registry.getClass().getDeclaredField("generation");
         registrations.setAccessible(true);
         generation.setAccessible(true);
-        Object originalRegistrations = registrations.get(registry);
+        @SuppressWarnings("unchecked")
+        AtomicReference<Object> currentRegistrations = (AtomicReference<Object>) registrations.get(registry);
+        Object originalRegistrations = currentRegistrations.get();
         try {
             LiteConfig.codecs().registerCodec(BigInteger.class,
                 Codec.STRING.xmap(text -> new BigInteger(text.substring(1)), value -> "n" + value));
@@ -150,7 +159,7 @@ class BuiltInValueSupportTest {
             assertTrue(resolve(String[].class).schema().startsWith("registered:"));
             assertArrayEquals(new String[]{"custom"}, (String[]) roundTrip(String[].class, new String[]{"custom"}));
         } finally {
-            registrations.set(registry, originalRegistrations);
+            currentRegistrations.set(originalRegistrations);
             generation.setInt(registry, generation.getInt(registry) + 1);
         }
     }
@@ -171,9 +180,8 @@ class BuiltInValueSupportTest {
     @Test
     void rejectsTomlNullArrayElementsRatherThanSilentlyDroppingThem() {
         ConfigTextFormat toml = ConfigTextFormat.of(ConfigFormat.TOML);
-        assertThrows(IllegalArgumentException.class, () -> toml.writeTree(
-            com.google.gson.JsonParser.parseString("{\"strings\":[\"one\",null,\"two\"]}").getAsJsonObject(),
-            Values.class));
+        var tree = com.google.gson.JsonParser.parseString("{\"strings\":[\"one\",null,\"two\"]}").getAsJsonObject();
+        assertThrows(IllegalArgumentException.class, () -> toml.writeTree(tree, Values.class));
     }
 
     @Test

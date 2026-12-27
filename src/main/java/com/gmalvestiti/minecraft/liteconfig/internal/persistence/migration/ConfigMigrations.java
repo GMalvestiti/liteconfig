@@ -123,48 +123,42 @@ public final class ConfigMigrations {
         int declaredVersion,
         List<String> problems
     ) {
-        Method[] steps = new Method[Math.max(declaredVersion, 1)];
+        Method[] discovered = new Method[Math.max(declaredVersion, 1)];
         List<Method> declared = new ArrayList<>(List.of(configType.getDeclaredMethods()));
         declared.sort(Comparator.comparing(Method::getName));
 
         for (Method method : declared) {
             Migration migration = method.getAnnotation(Migration.class);
-            if (migration == null || !isWellFormed(method, migration, problems)) {
-                continue;
+            if (migration != null && isWellFormed(method, migration, problems)) {
+                addStep(discovered, method, migration.from(), problems);
             }
-
-            int from = migration.from();
-            if (from >= declaredVersion) {
-                problems.add(method.getName() + "() declares from = " + from + ", but the config version is " + declaredVersion);
-                continue;
-            }
-
-            if (!makeAccessible(method)) {
-                problems.add(method.getName() + "() must be accessible");
-                continue;
-            }
-
-            if (steps[from] != null) {
-                problems.add("more than one migration declares from = " + migration.from());
-                continue;
-            }
-
-            steps[from] = method;
         }
 
         for (int from = 1; from < declaredVersion; from++) {
-            if (steps[from] == null) {
+            if (discovered[from] == null) {
                 problems.add("missing migration from version " + from + " to " + (from + 1));
             }
         }
 
-        return steps;
+        return discovered;
+    }
+
+    private void addStep(Method[] discovered, Method method, int from, List<String> found) {
+        if (from >= declaredVersion) {
+            found.add(method.getName() + "() declares from = " + from + ", but the config version is " + declaredVersion);
+        } else if (!makeAccessible(method)) {
+            found.add(method.getName() + "() must be accessible");
+        } else if (discovered[from] != null) {
+            found.add("more than one migration declares from = " + from);
+        } else {
+            discovered[from] = method;
+        }
     }
 
     private boolean makeAccessible(Method method) {
         try {
             return method.trySetAccessible();
-        } catch (SecurityException denied) {
+        } catch (SecurityException _) {
             return false;
         }
     }

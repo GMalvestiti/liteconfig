@@ -176,7 +176,8 @@ class ConfigRegistryConcurrencyTest {
         AtomicReference<ConfigSubscription> subscription = new AtomicReference<>();
         AtomicReference<Object> published = new AtomicReference<>();
         IllegalStateException primary = new IllegalStateException("First acquisition failed");
-        assertSame(primary, assertThrows(IllegalStateException.class, () -> RegisteredConfig.create(TestFixtures.SimpleConfig.class, new ConfigScope("mod"), directory, ownership, registration -> {
+        ConfigScope scope = new ConfigScope("mod");
+        assertSame(primary, assertThrows(IllegalStateException.class, () -> RegisteredConfig.create(TestFixtures.SimpleConfig.class, scope, directory, ownership, registration -> {
             retained.set(registration);
             ConfigHandle<?> handle = registration.access();
             access.set(handle);
@@ -186,7 +187,8 @@ class ConfigRegistryConcurrencyTest {
         })));
         assertSame(access.get(), retained.get().access());
         assertEquals(ConfigError.HANDLE_CLOSED, assertThrows(LiteConfigException.class, access.get()::copy).error());
-        assertEquals(ConfigError.HANDLE_CLOSED, assertThrows(LiteConfigException.class, () -> access.get().update(config -> {
+        ConfigHandle<?> closedAccess = access.get();
+        assertEquals(ConfigError.HANDLE_CLOSED, assertThrows(LiteConfigException.class, () -> closedAccess.update(config -> {
         })).error());
         assertSame(ConfigSubscription.NONE, access.get().onUpdate(config -> {
         }));
@@ -348,14 +350,14 @@ class ConfigRegistryConcurrencyTest {
         }
     }
 
-    private static void awaitWaiting(Thread thread) throws InterruptedException {
+    private static void awaitWaiting(Thread thread) {
         awaitCondition(() -> thread.getState() == Thread.State.WAITING);
     }
 
-    private static void awaitCondition(BooleanSupplier condition) throws InterruptedException {
+    private static void awaitCondition(BooleanSupplier condition) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
-            Thread.sleep(1);
+            Thread.onSpinWait();
         }
         assertTrue(condition.getAsBoolean(), "Coordination timed out");
     }
@@ -366,7 +368,7 @@ class ConfigRegistryConcurrencyTest {
 
     private static Path activeWorldRoot() {
         try {
-            return (Path) staticField("activeWorldRoot");
+            return (Path) staticField("ACTIVE_WORLD_ROOT");
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError(failure);
         }
@@ -379,13 +381,17 @@ class ConfigRegistryConcurrencyTest {
     private static Object staticField(String name) throws ReflectiveOperationException {
         Field field = ConfigRegistry.class.getDeclaredField(name);
         field.setAccessible(true);
-        return field.get(null);
+        return unwrap(field.get(null));
     }
 
     private static Object instanceField(Object target, String name) throws ReflectiveOperationException {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
-        return field.get(target);
+        return unwrap(field.get(target));
+    }
+
+    private static Object unwrap(Object value) {
+        return value instanceof AtomicReference<?> reference ? reference.get() : value;
     }
 
     private static Path worldFile(Path root) {

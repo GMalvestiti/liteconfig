@@ -123,7 +123,7 @@ public final class PersistedFields {
         try {
             type.getDeclaredConstructor();
             return true;
-        } catch (NoSuchMethodException | SecurityException e) {
+        } catch (NoSuchMethodException | SecurityException _) {
             return false;
         }
     }

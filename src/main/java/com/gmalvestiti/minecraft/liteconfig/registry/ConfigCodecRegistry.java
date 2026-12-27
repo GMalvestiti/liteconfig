@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Codec registrations for custom config value types.
@@ -41,7 +42,7 @@ import java.util.Set;
  */
 public final class ConfigCodecRegistry {
 
-    private volatile Map<Type, Registration> registrations = Map.of();
+    private final AtomicReference<Map<Type, Registration>> registrations = new AtomicReference<>(Map.of());
     private final Set<Type> plannedTypes = new HashSet<>();
     private volatile int generation;
 
@@ -83,7 +84,7 @@ public final class ConfigCodecRegistry {
         Type key = requireType(type);
         requireUnplanned(key);
 
-        Registration current = registrations.get(key);
+        Registration current = registrations.get().get(key);
         if (current != null && current.codec() != null) {
             throw duplicate("file", key);
         }
@@ -134,7 +135,7 @@ public final class ConfigCodecRegistry {
         Type key = requireType(type);
         requireUnplanned(key);
 
-        Registration current = registrations.get(key);
+        Registration current = registrations.get().get(key);
         if (current != null && current.streamCodec() != null) {
             throw duplicate("network", key);
         }
@@ -148,10 +149,10 @@ public final class ConfigCodecRegistry {
     }
 
     private void put(Type type, Registration registration) {
-        Map<Type, Registration> next = new LinkedHashMap<>(registrations);
+        Map<Type, Registration> next = new LinkedHashMap<>(registrations.get());
         next.put(type, registration);
 
-        registrations = Map.copyOf(next);
+        registrations.set(Map.copyOf(next));
     }
 
     /**
@@ -189,7 +190,7 @@ public final class ConfigCodecRegistry {
                 }
             }
             case Class<?> raw when raw.isArray() -> lockForPlanning(raw.getComponentType());
-            default -> { }
+            default -> { /* Other types have no components to lock */ }
         }
     }
 
@@ -205,7 +206,7 @@ public final class ConfigCodecRegistry {
     }
 
     public Optional<Codec<?>> find(Type type) {
-        Registration registration = registrations.get(requireType(type));
+        Registration registration = registrations.get().get(requireType(type));
         return registration == null ? Optional.empty() : Optional.ofNullable(registration.codec());
     }
 
@@ -221,7 +222,7 @@ public final class ConfigCodecRegistry {
     }
 
     public Optional<StreamCodec<ByteBuf, ?>> findStream(Type type) {
-        Registration registration = registrations.get(requireType(type));
+        Registration registration = registrations.get().get(requireType(type));
         return registration == null
             ? Optional.empty()
             : Optional.ofNullable(registration.streamCodec());
@@ -231,7 +232,7 @@ public final class ConfigCodecRegistry {
      * Returns the stable schema version registered with a network codec.
      */
     public Optional<String> findStreamSchema(Type type) {
-        Registration registration = registrations.get(requireType(type));
+        Registration registration = registrations.get().get(requireType(type));
         return registration == null
             ? Optional.empty()
             : Optional.ofNullable(registration.streamSchema());
@@ -246,7 +247,7 @@ public final class ConfigCodecRegistry {
     public GsonBuilder configure(GsonBuilder builder) {
         Objects.requireNonNull(builder, "builder");
 
-        registrations.forEach((type, registration) -> {
+        registrations.get().forEach((type, registration) -> {
             if (registration.codec() != null) {
                 builder.registerTypeAdapterFactory(new TreeCodecAdapterFactory(type, registration.codec()));
             }

@@ -36,10 +36,10 @@ class ConfigEventNotifierTest {
             assertSame(caller.get(), Thread.currentThread());
             events.add("update");
         };
-        try (ConfigSubscription update = notifier.addUpdateEvent(event);
-             ConfigSubscription second = notifier.addUpdateEvent(state -> events.add("second"));
-             ConfigSubscription load = notifier.addLoadEvent(state -> events.add("load"));
-             ConfigSubscription save = notifier.addSaveEvent(state -> events.add("save"))) {
+        try (var _ = notifier.addUpdateEvent(event);
+             var _ = notifier.addUpdateEvent(_ -> events.add("second"));
+             var _ = notifier.addLoadEvent(_ -> events.add("load"));
+             var _ = notifier.addSaveEvent(_ -> events.add("save"))) {
             AtomicReference<Throwable> failure = new AtomicReference<>();
             Thread worker = new Thread(() -> {
                 try {
@@ -66,10 +66,10 @@ class ConfigEventNotifierTest {
         ConfigEventNotifier<Integer> notifier = new ConfigEventNotifier<>(scope, new Object());
         IllegalStateException failure = new IllegalStateException("broken event");
         List<Integer> seen = new ArrayList<>();
-        try (ConfigSubscription broken = notifier.addUpdateEvent(state -> {
+        try (var _ = notifier.addUpdateEvent(_ -> {
             throw failure;
         });
-             ConfigSubscription next = notifier.addUpdateEvent(seen::add)) {
+             var _ = notifier.addUpdateEvent(seen::add)) {
             assertDoesNotThrow(() -> notifier.notifyUpdated(4));
             assertEquals(List.of(4), seen);
             verify(scope).logError(contains("broken event"), org.mockito.ArgumentMatchers.same(failure));
@@ -160,10 +160,10 @@ class ConfigEventNotifierTest {
     void closingDuringDispatchSkipsEventsRemovedFromTheSnapshot() {
         ConfigEventNotifier<Integer> notifier = new ConfigEventNotifier<>(new ConfigScope("mod"), new Object());
         List<Integer> seen = new ArrayList<>();
-        try (ConfigSubscription first = notifier.addUpdateEvent(state -> {
+        try (var _ = notifier.addUpdateEvent(state -> {
             seen.add(state);
             notifier.close();
-        }); ConfigSubscription second = notifier.addUpdateEvent(state -> fail("closed event"))) {
+        }); var _ = notifier.addUpdateEvent(_ -> fail("closed event"))) {
             notifier.notifyUpdated(2);
             assertEquals(List.of(2), seen);
         }
@@ -174,9 +174,9 @@ class ConfigEventNotifierTest {
         ConfigEventNotifier<Integer> notifier = new ConfigEventNotifier<>(new ConfigScope("mod"), new Object());
         AtomicReference<ConfigSubscription> later = new AtomicReference<>();
         List<Integer> seen = new ArrayList<>();
-        try (ConfigSubscription first = notifier.addUpdateEvent(state -> later.get().close());
-             ConfigSubscription removed = notifier.addUpdateEvent(state -> fail("unsubscribed event"));
-             ConfigSubscription last = notifier.addUpdateEvent(seen::add)) {
+        try (var _ = notifier.addUpdateEvent(_ -> later.get().close());
+             ConfigSubscription removed = notifier.addUpdateEvent(_ -> fail("unsubscribed event"));
+             var _ = notifier.addUpdateEvent(seen::add)) {
             later.set(removed);
             notifier.notifyUpdated(3);
             notifier.notifyUpdated(4);
@@ -184,9 +184,11 @@ class ConfigEventNotifierTest {
         }
     }
 
+    @SuppressWarnings({"java:S3011"})
     private static Object field(Object target, String name) throws ReflectiveOperationException {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
-        return field.get(target);
+        Object value = field.get(target);
+        return value instanceof AtomicReference<?> reference ? reference.get() : value;
     }
 }

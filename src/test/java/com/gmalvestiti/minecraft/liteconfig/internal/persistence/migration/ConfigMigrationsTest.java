@@ -117,9 +117,10 @@ class ConfigMigrationsTest {
     void testRejectsMalformedStoredVersions(String marker, @TempDir Path tempDir) throws IOException {
         write(tempDir, "versioned.json5", "{\"configVersion\":" + marker + "}");
 
-        LiteConfigException failure = assertThrows(
-            LiteConfigException.class,
-            () -> TestFixtures.storage(tempDir, TestFixtures.VersionedConfig.class).read());
+        ConfigStorage<TestFixtures.VersionedConfig> storage =
+            TestFixtures.storage(tempDir, TestFixtures.VersionedConfig.class);
+
+        LiteConfigException failure = assertThrows(LiteConfigException.class, storage::read);
 
         assertEquals(ConfigError.MALFORMED_CONFIG_DATA, failure.error());
     }
@@ -169,9 +170,10 @@ class ConfigMigrationsTest {
         throws IOException {
         write(tempDir, "library-failure-migration.json5", "{\"value\":1}");
 
-        LiteConfigException failure = assertThrows(
-            LiteConfigException.class,
-            () -> TestFixtures.storage(tempDir, LibraryFailureMigrationConfig.class).read());
+        ConfigStorage<LibraryFailureMigrationConfig> storage =
+            TestFixtures.storage(tempDir, LibraryFailureMigrationConfig.class);
+
+        LiteConfigException failure = assertThrows(LiteConfigException.class, storage::read);
 
         assertEquals(ConfigError.MIGRATION_FAILED, failure.error());
         assertEquals(IllegalStateException.class, failure.getCause().getClass());

@@ -123,7 +123,7 @@ public final class DeclaredConfig {
         try {
             Method method = type.getMethod("beforeSave");
             return method.getDeclaringClass() != ConfigExtension.class;
-        } catch (NoSuchMethodException e) {
+        } catch (NoSuchMethodException _) {
             return false;
         }
     }

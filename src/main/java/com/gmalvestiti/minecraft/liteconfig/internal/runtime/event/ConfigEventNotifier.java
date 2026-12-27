@@ -8,6 +8,7 @@ import com.gmalvestiti.minecraft.liteconfig.exception.LiteConfigException;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public final class ConfigEventNotifier<T> {
@@ -74,7 +75,7 @@ public final class ConfigEventNotifier<T> {
 
     private void dispatch(List<Subscription<T>> listeners, T state) {
         for (Subscription<T> subscription : listeners) {
-            Consumer<T> listener = subscription.listener;
+            Consumer<T> listener = subscription.listener.get();
             if (listener != null) {
                 try {
                     listener.accept(state);
@@ -88,32 +89,32 @@ public final class ConfigEventNotifier<T> {
     }
 
     private static final class Subscription<T> implements ConfigSubscription {
-        private volatile ConfigEventNotifier<T> notifier;
+        private final AtomicReference<ConfigEventNotifier<T>> notifier;
         private List<Subscription<T>> listeners;
-        private volatile Consumer<T> listener;
+        private final AtomicReference<Consumer<T>> listener;
 
         private Subscription(
             ConfigEventNotifier<T> notifier,
             List<Subscription<T>> listeners,
             Consumer<T> listener
         ) {
-            this.notifier = notifier;
+            this.notifier = new AtomicReference<>(notifier);
             this.listeners = listeners;
-            this.listener = listener;
+            this.listener = new AtomicReference<>(listener);
         }
 
         private void detach() {
-            listener = null;
+            listener.set(null);
             listeners = null;
-            notifier = null;
+            notifier.set(null);
         }
 
         @Override
         public void close() {
-            ConfigEventNotifier<T> current = notifier;
+            ConfigEventNotifier<T> current = notifier.get();
             if (current != null) {
                 synchronized (current.monitor) {
-                    if (notifier != null) {
+                    if (notifier.get() != null) {
                         listeners.remove(this);
                         detach();
                     }

@@ -11,19 +11,20 @@ import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 final class RegistrationAccess<T> implements ConfigHandle<T> {
 
-    private volatile RegisteredConfig<T> registration;
+    private final AtomicReference<RegisteredConfig<T>> registration;
     private final ConfigState<T> state;
     private final OperationRunner<T> operationRunner;
     private LocalConfigOperations<T> localOperations;
 
     RegistrationAccess(RegisteredConfig<T> registration) {
-        this.registration = registration;
+        this.registration = new AtomicReference<>(registration);
         this.state = registration.state();
         ConfigScope scope = registration.model().scope();
         this.operationRunner = new OperationRunner<>(state, scope, registration.model().typeName());
@@ -135,21 +136,21 @@ final class RegistrationAccess<T> implements ConfigHandle<T> {
         Function<ConfigEventNotifier<T>, ConfigSubscription> eventRegistration
     ) {
         return operationRunner.locked(() -> operationRunner.isClosed() || listener == null ? ConfigSubscription.NONE :
-            eventRegistration.apply(registration.handleEvents()));
+            eventRegistration.apply(registration.get().handleEvents()));
     }
 
     @Override
     public void close() {
-        operationRunner.close(() -> registration.handleEvents().close(), this::release);
+        operationRunner.close(() -> registration.get().handleEvents().close(), this::release);
     }
 
     private void release() {
         try {
-            registration.releaseResources();
+            registration.get().releaseResources();
         } finally {
             localOperations = null;
             state.release();
-            registration = null;
+            registration.set(null);
         }
     }
 
@@ -158,7 +159,7 @@ final class RegistrationAccess<T> implements ConfigHandle<T> {
     }
 
     private RegisteredConfig<T> openRegistration() {
-        RegisteredConfig<T> current = registration;
+        RegisteredConfig<T> current = registration.get();
         ensureOpen();
         return current;
     }

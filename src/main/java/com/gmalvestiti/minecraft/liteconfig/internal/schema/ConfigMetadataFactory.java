@@ -7,8 +7,8 @@ import com.gmalvestiti.minecraft.liteconfig.exception.ConfigError;
 import com.gmalvestiti.minecraft.liteconfig.exception.ConfigScope;
 import com.gmalvestiti.minecraft.liteconfig.internal.schema.reflection.ConfigFieldAccess;
 import com.gmalvestiti.minecraft.liteconfig.internal.schema.reflection.ConfigObjectFactory;
-import com.gmalvestiti.minecraft.liteconfig.internal.schema.PropertyPath;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,9 +32,11 @@ public final class ConfigMetadataFactory {
             declaredConfig.comment(),
             declaredConfig.version(),
             describeProperties(rootType, defaults, "", SyncMode.INHERIT, false,
-                new LinkedHashSet<>(), scope, fields)
+                new DescriptionContext(new LinkedHashSet<>(), scope, fields))
         );
     }
+
+    private record DescriptionContext(Set<Class<?>> ancestors, ConfigScope scope, ConfigFieldPlan fields) {}
 
     private static List<ConfigProperty> describeProperties(
         Class<?> owner,
@@ -42,28 +44,26 @@ public final class ConfigMetadataFactory {
         String prefix,
         SyncMode parentMode,
         boolean parentRestart,
-        Set<Class<?>> ancestors,
-        ConfigScope scope,
-        ConfigFieldPlan fieldPlan
+        DescriptionContext context
     ) {
 
-        if (!ancestors.add(owner)) {
+        if (!context.ancestors().add(owner)) {
             return List.of();
         }
 
         DeclaredConfig declaredConfig = DeclaredConfig.of(owner);
-        rejectInvalidKeys(owner, declaredConfig, scope);
+        rejectInvalidKeys(owner, declaredConfig, context.scope());
 
         SyncMode ownerMode = parentMode == SyncMode.INHERIT && declaredConfig.sync()
             ? SyncMode.ENABLED : parentMode;
 
         List<ConfigProperty> properties = new ArrayList<>();
-        for (DeclaredProperty property : fieldPlan.properties(owner)) {
+        for (DeclaredProperty property : context.fields().properties(owner)) {
             properties.add(describeProperty(
-                property, defaultOwner, prefix, ownerMode, parentRestart, ancestors, scope, fieldPlan));
+                property, defaultOwner, prefix, ownerMode, parentRestart, context));
         }
 
-        ancestors.remove(owner);
+        context.ancestors().remove(owner);
         return List.copyOf(properties);
     }
 
@@ -73,11 +73,10 @@ public final class ConfigMetadataFactory {
         String prefix,
         SyncMode parentMode,
         boolean parentRestart,
-        Set<Class<?>> ancestors,
-        ConfigScope scope,
-        ConfigFieldPlan fieldPlan
+        DescriptionContext context
     ) {
 
+        ConfigScope scope = context.scope();
         rejectProblems(described, scope);
 
         String path = PropertyPath.child(prefix, described.key());
@@ -90,10 +89,9 @@ public final class ConfigMetadataFactory {
             defaultValue = described.constraints().normalization().apply(text, described.constraints().trim());
         }
 
-        boolean descendable = fieldPlan.descendable(described);
+        boolean descendable = context.fields().descendable(described);
         List<ConfigProperty> children = descendable
-            ? describeProperties(
-                described.type(), defaultValue, path, mode, restart, ancestors, scope, fieldPlan)
+            ? describeProperties(described.type(), defaultValue, path, mode, restart, context)
             : List.of();
 
         return new ConfigProperty(
@@ -146,17 +144,17 @@ public final class ConfigMetadataFactory {
         }
 
         switch (descriptor.keyProblems().getFirst()) {
-            case DeclaredConfig.InvalidKey invalid -> throw scope.exception(
+            case DeclaredConfig.InvalidKey(Field field, String key) -> throw scope.exception(
                 ConfigError.INVALID_PROPERTY_NAME,
-                invalid.field().getName(),
-                invalid.field().getDeclaringClass().getName(),
-                invalid.key());
-            case DeclaredConfig.DuplicateKey duplicate -> throw scope.exception(
+                field.getName(),
+                field.getDeclaringClass().getName(),
+                key);
+            case DeclaredConfig.DuplicateKey(Field first, Field second, String key) -> throw scope.exception(
                 ConfigError.DUPLICATE_PROPERTY_NAME,
-                duplicate.first().getName(),
-                duplicate.second().getName(),
+                first.getName(),
+                second.getName(),
                 owner.getName(),
-                duplicate.key());
+                key);
         }
     }
 }

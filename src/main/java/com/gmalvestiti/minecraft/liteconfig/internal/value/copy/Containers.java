@@ -60,7 +60,7 @@ final class Containers {
 
     private Containers() {}
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings({"unchecked", "rawtypes", "java:S1452"})
     static IntFunction<?> factory(Class<?> raw, Type[] arguments) {
         if (raw == EnumSet.class && arguments.length == 1 && arguments[0] instanceof Class<?> element
             && element.isEnum()) {

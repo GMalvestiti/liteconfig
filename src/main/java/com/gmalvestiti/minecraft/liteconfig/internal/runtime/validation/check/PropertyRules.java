@@ -16,8 +16,9 @@ import java.util.regex.Pattern;
 
 final class PropertyRules {
 
-    private PropertyRules() {
-    }
+    private static final String RANGE_CODE = "range.";
+
+    private PropertyRules() {}
 
     static String path(String prefix, String key) {
         return prefix.isEmpty() ? key : prefix + "." + key;
@@ -102,7 +103,7 @@ final class PropertyRules {
 
         if (Double.isNaN(number.doubleValue())) {
             String path = path(prefix, key);
-            violations.add(Violation.atPath("range." + path, path, "%s must be a number, was NaN".formatted(path)));
+            violations.add(Violation.atPath(RANGE_CODE + path, path, "%s must be a number, was NaN".formatted(path)));
             return;
         }
 
@@ -110,7 +111,7 @@ final class PropertyRules {
         if (min.isPresent() && compare(number, min.getAsDouble()) < 0) {
             String path = path(prefix, key);
             violations.add(Violation.atPath(
-                "range." + path,
+                RANGE_CODE + path,
                 path,
                 "%s must be at least %s, was %s".formatted(path, formatBound(min.getAsDouble()), value)));
         }
@@ -119,7 +120,7 @@ final class PropertyRules {
         if (max.isPresent() && compare(number, max.getAsDouble()) > 0) {
             String path = path(prefix, key);
             violations.add(Violation.atPath(
-                "range." + path,
+                RANGE_CODE + path,
                 path,
                 "%s must be at most %s, was %s".formatted(path, formatBound(max.getAsDouble()), value)));
         }

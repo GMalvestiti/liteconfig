@@ -24,7 +24,7 @@ public record ConfigSyncS2CPacket(
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath(LiteConfigCommon.MOD_ID, "config_sync");
 
-    public static final Type<ConfigSyncS2CPacket> TYPE = new Type<>(ID);
+    public static final Type<ConfigSyncS2CPacket> PAYLOAD_TYPE = new Type<>(ID);
 
     public static final StreamCodec<ByteBuf, ConfigSyncS2CPacket> STREAM_CODEC =
         StreamCodec.of(ConfigSyncS2CPacket::encode, ConfigSyncS2CPacket::decode);
@@ -50,6 +50,6 @@ public record ConfigSyncS2CPacket(
     @SuppressWarnings("NullableProblems")
     @Override
     public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+        return PAYLOAD_TYPE;
     }
 }

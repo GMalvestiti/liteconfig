@@ -89,7 +89,7 @@ public final class ConfigSyncTransactions {
             bytes += value.size();
         }
 
-        if ((long) pendingBytes + bytes > ConfigSyncProtocol.MAX_TRANSACTION_BYTES) {
+        if (pendingBytes + bytes > ConfigSyncProtocol.MAX_TRANSACTION_BYTES) {
             throw new IllegalArgumentException(label + " transaction exceeds pending byte limit");
         }
         return bytes;

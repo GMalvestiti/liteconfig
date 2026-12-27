@@ -1,3 +1,7 @@
+# 1.5.0
+
+- Code quality improvements
+
 # 1.4.0
 
 - API overhaul

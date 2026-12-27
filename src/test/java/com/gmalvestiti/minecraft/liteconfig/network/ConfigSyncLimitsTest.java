@@ -30,6 +30,7 @@ import net.minecraft.network.VarInt;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -120,13 +121,10 @@ class ConfigSyncLimitsTest {
         try (ConfigHandle<StrictPayloadConfig> handle = handle(StrictPayloadConfig.class, directory)) {
             StrictPayloadConfig before = handle.data();
             String beforeFile = Files.readString(handle.path().orElseThrow());
-            LiteConfigException failure = assertThrows(LiteConfigException.class, () -> {
-                if (save) {
-                    handle.updateAndSave(value -> value.first = new SizedValue(ConfigSyncProtocol.MAX_CONFIG_BYTES));
-                } else {
-                    handle.update(value -> value.first = new SizedValue(ConfigSyncProtocol.MAX_CONFIG_BYTES));
-                }
-            });
+            Executable change = save
+                ? () -> handle.updateAndSave(value -> value.first = new SizedValue(ConfigSyncProtocol.MAX_CONFIG_BYTES))
+                : () -> handle.update(value -> value.first = new SizedValue(ConfigSyncProtocol.MAX_CONFIG_BYTES));
+            LiteConfigException failure = assertThrows(LiteConfigException.class, change);
             assertEquals(ConfigError.VALIDATION_FAILED, failure.error());
             assertSame(before, handle.data());
             assertEquals(beforeFile, Files.readString(handle.path().orElseThrow()));
@@ -298,7 +296,7 @@ class ConfigSyncLimitsTest {
     @Test
     void invalidDefaultsFailBeforeCreatingAFile(@TempDir Path directory) {
         LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> handle(OversizedDefaults.class, directory).close());
+            () -> handle(OversizedDefaults.class, directory));
         assertEquals(ConfigError.VALIDATION_FAILED, failure.error());
         assertFalse(Files.exists(directory.resolve("oversized-defaults.json5")));
         assertTrue(ConfigSyncRegistry.values().isEmpty());
@@ -355,7 +353,7 @@ class ConfigSyncLimitsTest {
         ConfigHandle<PayloadConfig> first = handle(PayloadConfig.class, directory);
         assertEquals(ConfigSyncProtocol.MAX_MANIFEST_ENTRIES, ConfigSyncRegistry.localValues().size());
         LiteConfigException failure = assertThrows(LiteConfigException.class,
-            () -> handle(StrictPayloadConfig.class, directory).close());
+            () -> handle(StrictPayloadConfig.class, directory));
         assertEquals(ConfigError.SYNC_MANIFEST_FULL, failure.error());
         assertTrue(failure.getMessage().contains("8193"));
         assertNull(ConfigSyncRegistry.get("mod:" + StrictPayloadConfig.class.getName()));
@@ -375,8 +373,9 @@ class ConfigSyncLimitsTest {
             assertFalse(world.isActive());
             assertEquals(ConfigType.CLIENT, client.type());
             assertEquals(ConfigSyncProtocol.MAX_MANIFEST_ENTRIES, ConfigSyncRegistry.localValues().size());
+            Path worldRoot = directory.resolve("world");
             LiteConfigException failure = assertThrows(LiteConfigException.class,
-                () -> ConfigRegistry.activateWorld(directory.resolve("world")));
+                () -> ConfigRegistry.activateWorld(worldRoot));
             assertEquals(ConfigError.SYNC_MANIFEST_FULL, failure.error());
             assertFalse(world.isActive());
             assertTrue(world.path().isEmpty());

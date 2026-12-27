@@ -40,7 +40,7 @@ public class NeoForgeEntrypoint {
         PayloadRegistrar registrar = event.registrar(LiteConfigCommon.MOD_ID).optional();
 
         registrar.playToClient(
-            ConfigSyncHandshakeS2CPacket.TYPE,
+            ConfigSyncHandshakeS2CPacket.PAYLOAD_TYPE,
             ConfigSyncHandshakeS2CPacket.STREAM_CODEC,
             (payload, context) -> {
                 if (ClientConfigSync.isCurrentConnection(context.connection())) {
@@ -49,7 +49,7 @@ public class NeoForgeEntrypoint {
             });
 
         registrar.playToServer(
-            ConfigSyncRequestC2SPacket.TYPE,
+            ConfigSyncRequestC2SPacket.PAYLOAD_TYPE,
             ConfigSyncRequestC2SPacket.STREAM_CODEC,
             (request, context) -> {
                 ServerPlayer player = (ServerPlayer) context.player();
@@ -57,7 +57,7 @@ public class NeoForgeEntrypoint {
             });
 
         registrar.playToClient(
-            ConfigSyncS2CPacket.TYPE,
+            ConfigSyncS2CPacket.PAYLOAD_TYPE,
             ConfigSyncS2CPacket.STREAM_CODEC,
             (payload, context) -> {
                 if (ClientConfigSync.isCurrentConnection(context.connection())) {

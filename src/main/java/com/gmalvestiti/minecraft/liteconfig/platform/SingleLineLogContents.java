@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Translatable contents whose plain-text form is a single line.
@@ -15,6 +16,8 @@ import java.util.Optional;
  * The screen uses the styled visit, so line breaks stay on screen and only the log is collapsed.
  */
 final class SingleLineLogContents implements ComponentContents {
+
+    private static final Pattern WHITESPACE = Pattern.compile("\\s++");
 
     private final TranslatableContents delegate;
 
@@ -29,7 +32,12 @@ final class SingleLineLogContents implements ComponentContents {
 
     @Override
     public <T> Optional<T> visit(FormattedText.ContentConsumer<T> consumer) {
-        return delegate.visit(text -> consumer.accept(text.replaceAll("\\s*\\n+\\s*", " ")));
+        return delegate.visit(text -> consumer.accept(singleLine(text)));
+    }
+
+    private static String singleLine(String text) {
+        return WHITESPACE.matcher(text)
+            .replaceAll(run -> run.group().indexOf('\n') < 0 ? run.group() : " ");
     }
 
     @Override
