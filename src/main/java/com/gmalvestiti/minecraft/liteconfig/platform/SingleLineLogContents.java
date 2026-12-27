@@ -32,15 +32,8 @@ final class SingleLineLogContents implements ComponentContents {
         return delegate.visit(text -> consumer.accept(text.replaceAll("\\s*\\n+\\s*", " ")));
     }
 
-    //? if >=1.21.11 {
     @Override
     public MapCodec<? extends ComponentContents> codec() {
         return delegate.codec();
     }
-    //?} else {
-    /*@Override
-    public Type<?> type() {
-        return delegate.type();
-    }
-    *///?}
 }

@@ -73,11 +73,7 @@ neoForge {
         }
 
         register("data") {
-            if (sc.current.parsed < "1.21.4") {
-                data()
-            } else {
-                clientData()
-            }
+            clientData()
 
             programArguments.addAll(
                 "--mod", property("mod.id") as String,

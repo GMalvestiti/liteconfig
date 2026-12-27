@@ -16,10 +16,7 @@ sourceSets.main {
     resources.exclude("**/.cache")
 }
 
-val distributionJar: Provider<RegularFile> = when {
-    sc.current.parsed < "26.1" -> tasks.named<net.fabricmc.loom.task.RemapJarTask>("remapJar").flatMap { it.archiveFile }
-    else -> tasks.shadowJar.flatMap { it.archiveFile }
-}
+val distributionJar: Provider<RegularFile> = tasks.shadowJar.flatMap { it.archiveFile }
 
 val requiredJava: JavaVersion = when {
     sc.current.parsed >= "26.1" -> JavaVersion.VERSION_25
@@ -90,17 +87,6 @@ tasks {
         from(distributionJar)
 
         into(rootProject.layout.buildDirectory.file("libs/${sc.properties["mod.version"]}"))
-    }
-
-    if (sc.current.parsed < "26.1") {
-        named<net.fabricmc.loom.task.RemapJarTask>("remapJar") {
-            dependsOn(shadowJar)
-            inputFile.set(shadowJar.flatMap { it.archiveFile })
-        }
-
-        shadowJar {
-            archiveClassifier.set("shadow")
-        }
     }
 
     processResources {

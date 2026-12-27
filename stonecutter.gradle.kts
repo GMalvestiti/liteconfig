@@ -29,19 +29,7 @@ stonecutter parameters {
     constants["debug"] = properties["dev.debug"].toBoolean()
     constants["datagen"] = properties["dev.datagen"].toBoolean()
 
-    replacements {
-        string(current.parsed >= "1.21.11") {
-            replace("ResourceLocation", "Identifier")
-        }
-
-        string(current.parsed >= "26.1") {
-            replace("classTweaker v2 named", "classTweaker v2 official")
-            replace("FabricDataOutput", "FabricPackOutput")
-            replace("FabricTagProvider", "FabricTagsProvider")
-            replace("PayloadTypeRegistry.playS2C()", "PayloadTypeRegistry.clientboundPlay()")
-            replace("PayloadTypeRegistry.playC2S()", "PayloadTypeRegistry.serverboundPlay()")
-        }
-    }
+    replacements {}
 }
 
 tasks {

@@ -70,9 +70,9 @@ Version numbers include both the Lite Config version and the Minecraft target:
 |---|---|
 | `1.21`-`1.21.10` | `1.4.0-1.21` |
 | `1.21.11` | `1.4.0-1.21.11` |
-| `26.1`-`latest` | `1.4.0-26.1` |
+| `26.1`-`latest` | `1.5.0-26.1` |
 
-The examples below use the `1.21` build.
+The examples below use the `26.1` build.
 
 <details>
 <summary><b>Fabric</b></summary>
@@ -83,7 +83,7 @@ repositories {
 }
 
 dependencies {
-    modImplementation 'com.gmalvestiti.minecraft:liteconfig-fabric:1.4.0-1.21'
+    modImplementation 'com.gmalvestiti.minecraft:liteconfig-fabric:1.5.0-26.1'
 }
 ```
 
@@ -92,7 +92,7 @@ Declare the dependency in `fabric.mod.json` so Fabric refuses to load the mod wi
 ```json
 {
     "depends": {
-        "liteconfig": ">=1.4.0-1.21"
+        "liteconfig": ">=1.5.0-26.1"
     }
 }
 ```
@@ -107,7 +107,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.gmalvestiti.minecraft:liteconfig-neoforge:1.4.0-1.21'
+    implementation 'com.gmalvestiti.minecraft:liteconfig-neoforge:1.5.0-26.1'
 }
 ```
 
@@ -117,7 +117,7 @@ Declare the dependency in `META-INF/neoforge.mods.toml`:
 [[dependencies.yourmodid]]
 modId = "liteconfig"
 type = "required"
-versionRange = "[1.4.0,)"
+versionRange = "[1.5.0,)"
 ordering = "NONE"
 side = "BOTH"
 ```

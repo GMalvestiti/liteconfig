@@ -5,9 +5,7 @@ package com.gmalvestiti.minecraft.liteconfig.platform.neoforge;
 import com.gmalvestiti.minecraft.liteconfig.platform.CommonClientPlatform;
 import com.gmalvestiti.minecraft.liteconfig.platform.ConnectionType;
 import net.minecraft.client.Minecraft;
-//? if >=26.1 {
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-//?}
 
 final class NeoForgeClientPlatform extends CommonClientPlatform {
 
@@ -20,11 +18,7 @@ final class NeoForgeClientPlatform extends CommonClientPlatform {
         if (connectionType() != ConnectionType.REMOTE || !client.getConnection().hasChannel(ConfigSyncRequestC2SPacket.TYPE)) {
             return;
         }
-        //? if >=26.1 {
         ClientPacketDistributor.sendToServer(packet);
-        //?} else {
-        /^client.getConnection().send(packet);
-        ^///?}
     }
 }
 *///?}
