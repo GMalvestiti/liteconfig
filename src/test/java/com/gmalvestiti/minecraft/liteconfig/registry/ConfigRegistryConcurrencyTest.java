@@ -356,7 +356,10 @@ class ConfigRegistryConcurrencyTest {
 
     private static void awaitCondition(BooleanSupplier condition) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+        while (System.nanoTime() < deadline) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
             Thread.onSpinWait();
         }
         assertTrue(condition.getAsBoolean(), "Coordination timed out");
@@ -423,7 +426,12 @@ class ConfigRegistryConcurrencyTest {
         public void afterLoad() {
             loads.incrementAndGet();
             loading.countDown();
-            await(finish);
+            try {
+                finish.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
             if (failure != null) {
                 throw failure;
             }
