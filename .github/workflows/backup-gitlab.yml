@@ -33,6 +33,16 @@ jobs:
                     fetch-depth: 0
                     persist-credentials: false
 
+            -   name: Check out GitHub wiki
+                id: wiki_checkout
+                continue-on-error: true
+                uses: actions/checkout@v6
+                with:
+                    repository: ${{ github.repository }}.wiki
+                    path: temp-wiki
+                    fetch-depth: 0
+                    persist-credentials: false
+
             -   name: Create or find GitLab project
                 id: project
                 shell: bash
@@ -104,6 +114,9 @@ jobs:
                 shell: bash
                 env:
                     GITLAB_PROJECT_PATH: ${{ steps.project.outputs.path }}
+                    GITHUB_WIKI_AVAILABLE: ${{ steps.wiki_checkout.outcome == 'success' }}
+                    ACTOR: ${{ github.actor }}
+                    ACTOR_ID: ${{ github.actor_id }}
                 run: |
                     set -euo pipefail
                     
@@ -114,6 +127,38 @@ jobs:
                     export GIT_CONFIG_VALUE_0="AUTHORIZATION: Basic $auth"
                     unset GITLAB_TOKEN
                     
+                    wiki_workspace="$(mktemp -d)"
+                    trap 'rm -rf "$wiki_workspace"' EXIT
+                    wiki_dir="$wiki_workspace/wiki"
+                    mkdir -p "$wiki_dir"
+                    has_wiki_content=false
+
+                    if [[ -d wiki ]]; then
+                        cp -a wiki/. "$wiki_dir/"
+                        has_wiki_content=true
+                    fi
+
+                    if [[ "$GITHUB_WIKI_AVAILABLE" == "true" ]]; then
+                        tar -C temp-wiki --exclude=.git -cf - . | tar -C "$wiki_dir" -xf -
+                        cp -a temp-wiki/.git "$wiki_dir/.git"
+                        has_wiki_content=true
+                    fi
+
+                    if [[ "$has_wiki_content" == true ]]; then
+                        if [[ ! -d "$wiki_dir/.git" ]]; then
+                            git -C "$wiki_dir" init --initial-branch=main
+                        fi
+                        git -C "$wiki_dir" config user.name "$ACTOR"
+                        git -C "$wiki_dir" config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+                        git -C "$wiki_dir" add --all
+                        if ! git -C "$wiki_dir" diff --cached --quiet; then
+                            git -C "$wiki_dir" commit -m "[auto] sync wiki from GitHub"
+                        fi
+                        git -C "$wiki_dir" remote add gitlab-wiki \
+                            "https://gitlab.com/$GITLAB_PROJECT_PATH.wiki.git"
+                        git -C "$wiki_dir" push --force gitlab-wiki HEAD:refs/heads/main
+                    fi
+
                     git remote add gitlab "https://gitlab.com/$GITLAB_PROJECT_PATH.git"
                     git fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
                     git fetch --no-tags origin '+refs/tags/*:refs/tags/*'
