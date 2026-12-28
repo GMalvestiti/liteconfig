@@ -46,18 +46,25 @@ jobs:
                     
                     api="https://gitlab.com/api/v4"
                     project_name="${GITHUB_REPOSITORY##*/}"
-                    user_response="$(curl --silent --show-error --fail \
+                    response_file="$(mktemp)"
+                    trap 'rm -f "$response_file"' EXIT
+
+                    status="$(curl --silent --show-error \
+                        --output "$response_file" --write-out '%{http_code}' \
                         --header "PRIVATE-TOKEN: $GITLAB_TOKEN" "$api/user")"
-                    namespace="$(jq -er '.username' <<<"$user_response")"
-                    
+                    if [[ ! "$status" =~ ^2 ]]; then
+                        echo "::error::Could not identify the GitLab token's user ($status). Ensure GITLAB_TOKEN is a valid, unexpired GitLab access token with the api scope and permission to create projects:"
+                        cat "$response_file" >&2
+                        exit 1
+                    fi
+                    namespace="$(jq -er '.username' "$response_file")"
+
                     full_path="$namespace/$project_name"
                     if [[ ! "$full_path" =~ ^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$ ]]; then
                         echo "::error::GitLab project path contains unsupported characters: $full_path"
                         exit 1
                     fi
                     encoded_path="$(jq -rn --arg value "$full_path" '$value | @uri')"
-                    response_file="$(mktemp)"
-                    trap 'rm -f "$response_file"' EXIT
                     
                     status="$(curl --silent --show-error \
                         --output "$response_file" --write-out '%{http_code}' \
