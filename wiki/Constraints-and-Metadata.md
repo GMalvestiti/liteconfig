@@ -162,7 +162,7 @@ hudScale.constraints().max();            // OptionalDouble[8.0]
 hudScale.restart();                      // includes restart inherited from a parent section
 
 metadata.flatten().forEach(property ->
-    System.out.println(property.path() + " -> " + property.type().getSimpleName()));
+    LOGGER.info("{} -> {}", property.path(), property.type().getSimpleName()));
 ```
 
 `property(path)` uses the same dotted path as the file. `flatten()` walks the full tree, including

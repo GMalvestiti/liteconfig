@@ -295,7 +295,7 @@ public final class MyModConfig implements ConfigExtension {
     }
 
     private void onHudScaleChanged(Integer oldValue, Integer newValue, boolean fromSync) {
-        System.out.printf("HUD scale: %d -> %d (from server: %s)%n",
+        LOGGER.info("HUD scale: {} -> {} (from server: {})",
             oldValue, newValue, fromSync);
     }
 
@@ -384,8 +384,8 @@ public final class MyMod implements ModInitializer {
             .registerCodec(IntRange.class, IntRange.CODEC)
             .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
         .label("mymod")
-        .onUpdate(state -> System.out.println("HUD scale is now " + state.hudScale))
-        .onSave(state -> System.out.println("Saved MyMod config"))
+        .onUpdate(state -> LOGGER.info("HUD scale is now {}", state.hudScale))
+        .onSave(state -> LOGGER.info("Saved MyMod config"))
         .create();
 
     @Override
@@ -406,18 +406,18 @@ public final class MyMod implements ModInitializer {
         });
         if (!result.accepted()) {
             result.violations().forEach(violation ->
-                System.err.println(violation.id() + ": " + violation.message()));
+                LOGGER.warn("{}: {}", violation.id(), violation.message()));
         }
 
         // Update and save.
         OperationResult saved = config.updateAndSave(state ->
             state.spawnRange = new IntRange(2, 24)
         );
-        System.out.println("Saved: " + saved.accepted());
+        LOGGER.info("Saved: {}", saved.accepted());
 
         // Structural metadata for screens, commands, generated help, etc.
         config.metadata().flatten().forEach(property ->
-            System.out.println(property.path() + " -> " + property.type().getSimpleName()));
+            LOGGER.info("{} -> {}", property.path(), property.type().getSimpleName()));
     }
 }
 ```
