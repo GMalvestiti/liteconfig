@@ -31,7 +31,6 @@ jobs:
                 with:
                     ref: ${{ github.event.pull_request.base.sha || github.sha }}
                     fetch-depth: 0
-                    persist-credentials: false
 
             -   name: Check out GitHub wiki
                 id: wiki_checkout
@@ -41,7 +40,6 @@ jobs:
                     repository: ${{ github.repository }}.wiki
                     path: temp-wiki
                     fetch-depth: 0
-                    persist-credentials: false
 
             -   name: Create or find GitLab project
                 id: project
