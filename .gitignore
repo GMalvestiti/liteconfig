@@ -14,9 +14,6 @@ classes/
 *.ipr
 *.iws
 
-# plugins
-.minecontext/
-
 # vscode
 .settings/
 .vscode/
